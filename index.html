@@ -3554,6 +3554,24 @@
                 }
             },
             {
+                name: 'pc_system_action',
+                description: 'Voer echte Windows PC-acties uit via de lokale Jarvis PC Bridge (achtergrond/wallpaper instellen, Windows donker/licht zetten, volume aanpassen/dempen, echte Windows-apps of bestanden openen in hun standaardprogramma, of bestanden op de PC zoeken).',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        action: {
+                            type: 'STRING',
+                            description: 'Kies uit: set_wallpaper, set_windows_theme, open_app, open_file, find_files, set_volume'
+                        },
+                        target: {
+                            type: 'STRING',
+                            description: 'Bestandsnaam/zoekterm (bij set_wallpaper, open_file, find_files), app-naam (bij open_app zoals Word, Chrome, Rekenmachine, Verkenner, Spotify, VS Code), "dark"/"light" (bij set_windows_theme), of "mute"/"up"/"down" (bij set_volume).'
+                        }
+                    },
+                    required: ['action']
+                }
+            },
+            {
                 name: 'change_settings',
                 description: 'Verander weergavemodus (donker/licht/systeem) of themakleur van Jarvis-lite.',
                 parameters: {
@@ -3936,6 +3954,31 @@
                     }
                 }
 
+                case 'pc_system_action': {
+                    const act = String(args.action || '').trim();
+                    const tgt = String(args.target || '').trim();
+                    const params = act === 'set_windows_theme'
+                        ? { mode: tgt === 'light' ? 'light' : 'dark' }
+                        : act === 'set_volume'
+                        ? { mode: tgt || 'mute' }
+                        : act === 'open_app'
+                        ? { app: tgt }
+                        : { query: tgt, path: tgt };
+
+                    const res = await callPcBridge(act, params);
+                    if (res.ok) {
+                        const msgMap = {
+                            set_wallpaper: `🖼️ Achtergrond ingesteld: ${res.wallpaper}`,
+                            set_windows_theme: `🪟 Windows thema: ${res.mode === 'light' ? 'Licht' : 'Donker'}`,
+                            open_app: `🚀 Windows app gestart: ${res.launched}`,
+                            open_file: `📂 Geopend op PC: ${res.opened}`,
+                            set_volume: `🔊 Volume aangepast (${res.volume_action})`
+                        };
+                        if (msgMap[act]) appendJarvisActionChip(msgMap[act]);
+                    }
+                    return res;
+                }
+
                 case 'change_settings': {
                     if (args.theme_mode && ['light', 'dark', 'system'].includes(args.theme_mode)) {
                         setThemeMode(args.theme_mode);
@@ -3960,6 +4003,21 @@
             // 0. Foto / afbeelding genereren (vereist API key)
             if (/(?:genereer|maak|teken)\s+(?:een\s+)?(?:foto|afbeelding|plaatje|illustratie|tekening)/i.test(low)) {
                 return 'Voor het genereren van foto\'s heb ik uw gratis Gemini API-sleutel nodig. Plak die hierboven bij "Activeer", en vraag het daarna opnieuw!';
+            }
+
+            // 0b. Windows PC-acties (achtergrond, volume, Windows thema)
+            if (low.includes('achtergrond') || low.includes('wallpaper') || low.includes('bureaublad')) {
+                const qMatch = input.match(/(?:achtergrond|wallpaper)(?:\s+in)?(?:\s+naar|\s+als|\s+met)?\s+(.+)/i);
+                const tgt = qMatch ? qMatch[1].replace(/^(de|het|een|mijn)\s+/i, '').trim() : '';
+                const res = await executeJarvisTool('pc_system_action', { action: 'set_wallpaper', target: tgt });
+                if (res.ok) return `Uw Windows-achtergrond is direct aangepast naar ${res.wallpaper.split(/[\\/]/).pop()}.`;
+                return res.error || 'Start eerst Start_Jarvis_PC_Bridge.bat om de achtergrond automatisch te kunnen wijzigen.';
+            }
+            if (low.includes('volume') || low.includes('geluid dempen') || low.includes('mute')) {
+                const mode = (low.includes('omhoog') || low.includes('harder')) ? 'up' : (low.includes('omlaag') || low.includes('zachter')) ? 'down' : 'mute';
+                const res = await executeJarvisTool('pc_system_action', { action: 'set_volume', target: mode });
+                if (res.ok) return 'Systeemvolume aangepast.';
+                return res.error;
             }
 
             // 1. Bestand openen
@@ -4060,7 +4118,8 @@
             return [
                 'Je bent J.A.R.V.I.S. (Just A Rather Very Intelligent System), de slimme persoonlijke AI-assistent van Niel in zijn Jarvis-lite Commandocentrum, geïnspireerd op J.A.R.V.I.S. uit Iron Man.',
                 'Spreek altijd natuurlijk, stijlvol, kalm en beknopt Nederlands (1 tot maximaal 3 korte zinnen, omdat je antwoord ook hardop wordt uitgesproken via spraaksynthese). Gebruik geen markdown-opsommingen tenzij de gebruiker expliciet om een lijst vraagt.',
-                'BELANGRIJK: Als de gebruiker vraagt om iets te DOEN (een foto/afbeelding genereren, een bestand openen/lezen/aanmaken, website/app openen, timer starten/instellen/pauzeren, muziek of regen starten, taak toevoegen/afvinken, notitie maken, thema of donker/licht wijzigen), roep dan ALTIJD direct de juiste functie-tool(s) aan in plaats van alleen tekst terug te sturen!',
+                'BELANGRIJK: Als de gebruiker vraagt om iets te DOEN (een achtergrond/wallpaper instellen, Windows donker/licht zetten, volume aanpassen, een Windows-app openen, een foto/afbeelding genereren, een bestand openen/lezen/aanmaken, website/app openen, timer starten/instellen/pauzeren, muziek of regen starten, taak toevoegen/afvinken, notitie maken, thema of donker/licht wijzigen), roep dan ALTIJD direct de juiste functie-tool(s) aan in plaats van alleen tekst terug te sturen!',
+                `PC-Bridge status (voor echte Windows-acties zoals wallpaper, volume, apps & bestanden): ${pcBridgeOnline ? 'ONLINE op 127.0.0.1:8766 (gebruik pc_system_action voor achtergrond, volume, Windows-thema en echte Windows-apps/bestanden!)' : 'Offline (start Start_Jarvis_PC_Bridge.bat voor directe Windows-systeemacties).'}.`,
                 `Huidige tijd: ${now.toLocaleString('nl-BE')}.`,
                 `Focus Klok status: ${timerState.isRunning ? 'Actief' : 'Gepauzeerd/Stand-by'} (${Math.floor(timerState.remainingSeconds / 60)}m ${timerState.remainingSeconds % 60}s resterend van ${timerState.label}). Vandaag gewerkt: ${todayMins} minuten.`,
                 `Openstaande taken (${openTasks.length}): ${openTasks.join(' | ') || 'Geen'}. Afgerond (${doneTasks.length}): ${doneTasks.join(' | ') || 'Geen'}.`,
@@ -4285,6 +4344,52 @@
             }
         }
 
+        // --- 10G. Lokale Windows PC-Bridge (127.0.0.1:8766) ---
+        const PC_BRIDGE_URL = 'http://127.0.0.1:8766';
+        let pcBridgeOnline = false;
+
+        async function checkPcBridgeHealth() {
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 1200);
+                const res = await fetch(`${PC_BRIDGE_URL}/health`, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (res.ok) {
+                    const data = await res.json();
+                    pcBridgeOnline = !!data.ok;
+                } else {
+                    pcBridgeOnline = false;
+                }
+            } catch {
+                pcBridgeOnline = false;
+            }
+            const statusEl = document.getElementById('jarvis-folder-status');
+            if (statusEl && pcBridgeOnline) {
+                const base = statusEl.textContent.replace(/\s*•\s*PC-Bridge Online$/, '');
+                statusEl.textContent = `${base} • PC-Bridge Online`;
+            }
+            return pcBridgeOnline;
+        }
+
+        async function callPcBridge(action, params = {}) {
+            try {
+                const res = await fetch(`${PC_BRIDGE_URL}/action`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, params })
+                });
+                const data = await res.json();
+                pcBridgeOnline = true;
+                return data;
+            } catch {
+                pcBridgeOnline = false;
+                return {
+                    ok: false,
+                    error: 'De lokale PC-Bridge draait nog niet. Dubbelklik op Start_Jarvis_PC_Bridge.bat in je Jarvis-map zodat Jarvis Windows-acties (zoals achtergrond instellen, volume en apps starten) automatisch kan uitvoeren.'
+                };
+            }
+        }
+
         function handleJarvisFormSubmit(e) {
             e.preventDefault();
             const inp = document.getElementById('jarvis-chat-input');
@@ -4307,6 +4412,7 @@
             toggleJarvisTts(state.settings.jarvisTts);
             updateJarvisAuthUI();
             restoreSavedDirectory();
+            checkPcBridgeHealth();
             appendJarvisMessage(
                 'assistant',
                 'Goedendag, meneer. J.A.R.V.I.S. staat stand-by. Klik op de microfoon of typ een opdracht — ik kan uw focusklok bedienen, taken beheren, websites openen en bestanden uit uw gekoppelde PC-map direct voor u openen.'
