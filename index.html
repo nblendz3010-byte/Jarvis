@@ -2831,7 +2831,8 @@
             jarvisFs.dirHandle = saved;
             jarvisFs.dirName = saved.name;
             try {
-                const perm = await saved.queryPermission({ mode: 'read' });
+                let perm = await saved.queryPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') perm = await saved.queryPermission({ mode: 'read' });
                 if (perm === 'granted') {
                     jarvisFs.needsPermission = false;
                     await indexDirectoryFiles(saved);
@@ -2850,7 +2851,7 @@
             if (!statusEl || !btnEl) return;
 
             if (!jarvisFs.dirHandle) {
-                statusEl.textContent = 'Geen PC-map gekoppeld • Koppel een map om bestanden op naam te openen';
+                statusEl.textContent = 'Geen PC-map gekoppeld • Koppel een map (bijv. je gebruikersmap) voor volledige bestandstoegang';
                 btnEl.textContent = '📁 Koppel PC-map';
             } else if (jarvisFs.needsPermission) {
                 statusEl.textContent = `Map "${jarvisFs.dirName}" onthouden • Klik op Heractiveer voor toegang`;
@@ -2864,7 +2865,8 @@
         async function linkLocalDirectory() {
             if (jarvisFs.dirHandle && jarvisFs.needsPermission) {
                 try {
-                    const perm = await jarvisFs.dirHandle.requestPermission({ mode: 'read' });
+                    let perm = await jarvisFs.dirHandle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied');
+                    if (perm !== 'granted') perm = await jarvisFs.dirHandle.requestPermission({ mode: 'read' });
                     if (perm === 'granted') {
                         jarvisFs.needsPermission = false;
                         await indexDirectoryFiles(jarvisFs.dirHandle);
@@ -2880,7 +2882,13 @@
             }
 
             try {
-                const handle = await window.showDirectoryPicker({ mode: 'read' });
+                let handle;
+                try {
+                    handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                } catch (e) {
+                    if (e && e.name === 'AbortError') throw e;
+                    handle = await window.showDirectoryPicker({ mode: 'read' });
+                }
                 jarvisFs.dirHandle = handle;
                 jarvisFs.dirName = handle.name;
                 jarvisFs.needsPermission = false;
@@ -3496,6 +3504,56 @@
                 }
             },
             {
+                name: 'read_local_file',
+                description: 'Lees de tekstinhoud van een bestand uit de gekoppelde PC-map zodat Jarvis het kan samenvatten, uitleggen of vragen erover kan beantwoorden.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        filename_query: {
+                            type: 'STRING',
+                            description: 'Naam of zoekterm van het bestand (bijv. aantekeningen.txt, script.py, verslag.md).'
+                        }
+                    },
+                    required: ['filename_query']
+                }
+            },
+            {
+                name: 'write_local_file',
+                description: 'Maak een nieuw bestand aan of pas een bestand aan in de gekoppelde PC-map van de gebruiker.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        filename: {
+                            type: 'STRING',
+                            description: 'Bestandsnaam (bijv. samenvatting.txt of todo.md).'
+                        },
+                        content: {
+                            type: 'STRING',
+                            description: 'De tekstinhoud om in het bestand op te slaan.'
+                        }
+                    },
+                    required: ['filename', 'content']
+                }
+            },
+            {
+                name: 'generate_image',
+                description: 'Genereer een foto of afbeelding met Gemini AI op basis van een beschrijving (prompt) en toon deze direct aan de gebruiker.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        prompt: {
+                            type: 'STRING',
+                            description: 'Gedetailleerde Engelse of Nederlandse beschrijving van de afbeelding die gegenereerd moet worden.'
+                        },
+                        save_to_pc_filename: {
+                            type: 'STRING',
+                            description: 'Optioneel: bestandsnaam (bijv. ironman_bureau.png) om de afbeelding ook direct op te slaan in de gekoppelde PC-map.'
+                        }
+                    },
+                    required: ['prompt']
+                }
+            },
+            {
                 name: 'change_settings',
                 description: 'Verander weergavemodus (donker/licht/systeem) of themakleur van Jarvis-lite.',
                 parameters: {
@@ -3696,10 +3754,10 @@
                             'youtube': 'https://www.youtube.com',
                             'google': 'https://www.google.com',
                             'gmail': 'https://mail.google.com',
-                            'mail': 'https://mail.google.com',
+                            'mail': 'mailto:',
                             'agenda': 'https://calendar.google.com',
                             'calendar': 'https://calendar.google.com',
-                            'apple music': 'https://music.apple.com',
+                            'apple music': 'music://music.apple.com',
                             'github': 'https://github.com',
                             'chatgpt': 'https://chatgpt.com',
                             'gemini': 'https://gemini.google.com',
@@ -3709,7 +3767,16 @@
                             'toledo': 'https://toledo.kuleuven.be',
                             'canvas': 'https://canvas.instructure.com',
                             'wikipedia': 'https://nl.wikipedia.org',
-                            'spotify': 'https://open.spotify.com'
+                            'spotify': 'spotify:',
+                            'rekenmachine': 'calculator:',
+                            'calculator': 'calculator:',
+                            'windows instellingen': 'ms-settings:',
+                            'instellingen': 'ms-settings:',
+                            'klok': 'ms-clock:',
+                            'vs code': 'vscode://',
+                            'vscode': 'vscode://',
+                            'discord': 'discord://',
+                            'obsidian': 'obsidian://'
                         };
                         for (const [k, v] of Object.entries(known)) {
                             if (low.includes(k)) { url = v; label = k.charAt(0).toUpperCase() + k.slice(1); break; }
@@ -3795,6 +3862,80 @@
                     };
                 }
 
+                case 'read_local_file': {
+                    const q = String(args.filename_query || '').trim();
+                    if (!jarvisFs.dirHandle) {
+                        return { ok: false, message: 'Er is nog geen PC-map gekoppeld. Koppel eerst een map via 📁 Koppel PC-map.' };
+                    }
+                    const matches = findMatchingFiles(q);
+                    if (matches.length === 0) {
+                        return { ok: false, error: `Geen bestand gevonden met "${q}".` };
+                    }
+                    const best = matches[0];
+                    try {
+                        const file = await best.handle.getFile();
+                        const text = await file.text();
+                        appendJarvisActionChip(`📖 Bestand gelezen: ${best.path}`);
+                        return {
+                            ok: true,
+                            file: best.path,
+                            size_bytes: file.size,
+                            content_preview: text.slice(0, 35000),
+                            truncated: text.length > 35000
+                        };
+                    } catch (err) {
+                        return { ok: false, error: `Kon "${best.path}" niet lezen (${err.message}).` };
+                    }
+                }
+
+                case 'write_local_file': {
+                    const filename = String(args.filename || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+                    const content = String(args.content || '');
+                    if (!filename) return { ok: false, error: 'Ongeldige bestandsnaam.' };
+                    if (!jarvisFs.dirHandle) {
+                        return { ok: false, message: 'Er is nog geen PC-map gekoppeld. Koppel eerst een PC-map met schrijfrechten.' };
+                    }
+                    try {
+                        let perm = await jarvisFs.dirHandle.queryPermission({ mode: 'readwrite' });
+                        if (perm !== 'granted') perm = await jarvisFs.dirHandle.requestPermission({ mode: 'readwrite' });
+                        if (perm !== 'granted') {
+                            return { ok: false, error: 'Schrijfrechten op de PC-map zijn niet verleend.' };
+                        }
+                        const fh = await jarvisFs.dirHandle.getFileHandle(filename, { create: true });
+                        const writable = await fh.createWritable();
+                        await writable.write(content);
+                        await writable.close();
+                        await indexDirectoryFiles(jarvisFs.dirHandle);
+                        appendJarvisActionChip(`💾 Opgeslagen op PC: ${filename}`);
+                        return { ok: true, saved_file: filename, folder: jarvisFs.dirName };
+                    } catch (err) {
+                        return { ok: false, error: `Opslaan mislukt: ${err.message}` };
+                    }
+                }
+
+                case 'generate_image': {
+                    const prompt = String(args.prompt || '').trim();
+                    if (!prompt) return { ok: false, error: 'Geen beschrijving opgegeven.' };
+                    const apiKey = getGeminiApiKey();
+                    if (!apiKey) {
+                        return { ok: false, error: 'Voor het genereren van foto\'s is uw gratis Gemini API-key nodig.' };
+                    }
+                    try {
+                        appendJarvisActionChip('🎨 Afbeelding genereren...');
+                        const generated = await callGeminiImageApi(apiKey, prompt);
+                        const dataUrl = `data:${generated.mimeType};base64,${generated.base64}`;
+                        appendJarvisImageCard(dataUrl, generated.mimeType, prompt);
+
+                        if (args.save_to_pc_filename && jarvisFs.dirHandle) {
+                            const safeName = String(args.save_to_pc_filename).replace(/[\\/:*?"<>|]/g, '_');
+                            await saveDataUrlToLinkedFolder(dataUrl, safeName);
+                        }
+                        return { ok: true, prompt, model: generated.model };
+                    } catch (err) {
+                        return { ok: false, error: `Afbeelding genereren mislukt: ${err.message}` };
+                    }
+                }
+
                 case 'change_settings': {
                     if (args.theme_mode && ['light', 'dark', 'system'].includes(args.theme_mode)) {
                         setThemeMode(args.theme_mode);
@@ -3815,6 +3956,11 @@
         // --- 10E. Slimme Lokale Fallback (werkt óók zonder API-key) ---
         async function runOfflineJarvisFallback(input) {
             const low = input.toLowerCase().trim();
+
+            // 0. Foto / afbeelding genereren (vereist API key)
+            if (/(?:genereer|maak|teken)\s+(?:een\s+)?(?:foto|afbeelding|plaatje|illustratie|tekening)/i.test(low)) {
+                return 'Voor het genereren van foto\'s heb ik uw gratis Gemini API-sleutel nodig. Plak die hierboven bij "Activeer", en vraag het daarna opnieuw!';
+            }
 
             // 1. Bestand openen
             const fileMatch = input.match(/(?:open|toon|laat zien)\s+(?:het\s+)?(?:bestand\s+|document\s+|pdf\s+)?(.+)/i);
@@ -3914,7 +4060,7 @@
             return [
                 'Je bent J.A.R.V.I.S. (Just A Rather Very Intelligent System), de slimme persoonlijke AI-assistent van Niel in zijn Jarvis-lite Commandocentrum, geïnspireerd op J.A.R.V.I.S. uit Iron Man.',
                 'Spreek altijd natuurlijk, stijlvol, kalm en beknopt Nederlands (1 tot maximaal 3 korte zinnen, omdat je antwoord ook hardop wordt uitgesproken via spraaksynthese). Gebruik geen markdown-opsommingen tenzij de gebruiker expliciet om een lijst vraagt.',
-                'BELANGRIJK: Als de gebruiker vraagt om iets te DOEN (een bestand openen, website/app openen, timer starten/instellen/pauzeren, muziek of regen starten, taak toevoegen/afvinken, notitie maken, thema of donker/licht wijzigen), roep dan ALTIJD direct de juiste functie-tool(s) aan in plaats van alleen tekst terug te sturen!',
+                'BELANGRIJK: Als de gebruiker vraagt om iets te DOEN (een foto/afbeelding genereren, een bestand openen/lezen/aanmaken, website/app openen, timer starten/instellen/pauzeren, muziek of regen starten, taak toevoegen/afvinken, notitie maken, thema of donker/licht wijzigen), roep dan ALTIJD direct de juiste functie-tool(s) aan in plaats van alleen tekst terug te sturen!',
                 `Huidige tijd: ${now.toLocaleString('nl-BE')}.`,
                 `Focus Klok status: ${timerState.isRunning ? 'Actief' : 'Gepauzeerd/Stand-by'} (${Math.floor(timerState.remainingSeconds / 60)}m ${timerState.remainingSeconds % 60}s resterend van ${timerState.label}). Vandaag gewerkt: ${todayMins} minuten.`,
                 `Openstaande taken (${openTasks.length}): ${openTasks.join(' | ') || 'Geen'}. Afgerond (${doneTasks.length}): ${doneTasks.join(' | ') || 'Geen'}.`,
@@ -3952,6 +4098,108 @@
                 if (res.status === 401 || res.status === 403) break;
             }
             throw lastErr || new Error('Gemini aanroep mislukt');
+        }
+
+        const GEMINI_IMAGE_MODELS = [
+            'gemini-2.5-flash-image',
+            'gemini-3.1-flash-image-preview',
+            'gemini-2.0-flash-exp-image-generation'
+        ];
+
+        async function callGeminiImageApi(apiKey, prompt) {
+            let lastErr = null;
+            for (const model of GEMINI_IMAGE_MODELS) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+                    const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+                    if (imgPart) {
+                        return {
+                            base64: imgPart.inlineData.data,
+                            mimeType: imgPart.inlineData.mimeType || 'image/png',
+                            model
+                        };
+                    }
+                    lastErr = new Error('Model gaf geen afbeelding terug.');
+                    continue;
+                }
+                const errBody = await res.json().catch(() => ({}));
+                const msg = (errBody.error && errBody.error.message) || `HTTP ${res.status}`;
+                lastErr = new Error(msg);
+                if (res.status === 400 && /api key/i.test(msg)) break;
+                if (res.status === 401 || res.status === 403) break;
+            }
+            throw lastErr || new Error('Afbeelding genereren mislukt');
+        }
+
+        async function saveDataUrlToLinkedFolder(dataUrl, filename) {
+            if (!jarvisFs.dirHandle) {
+                showToast('Koppel eerst een PC-map om op te slaan.');
+                return false;
+            }
+            try {
+                let perm = await jarvisFs.dirHandle.queryPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') perm = await jarvisFs.dirHandle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') {
+                    showToast('Geen schrijfrechten op de PC-map.');
+                    return false;
+                }
+                const blob = await (await fetch(dataUrl)).blob();
+                const fh = await jarvisFs.dirHandle.getFileHandle(filename, { create: true });
+                const writable = await fh.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                await indexDirectoryFiles(jarvisFs.dirHandle);
+                showToast(`Afbeelding opgeslagen als ${filename}`);
+                appendJarvisActionChip(`💾 Afbeelding opgeslagen: ${filename}`);
+                return true;
+            } catch (err) {
+                showToast(`Opslaan mislukt: ${err.message}`);
+                return false;
+            }
+        }
+
+        function appendJarvisImageCard(dataUrl, mimeType, promptText) {
+            const box = document.getElementById('jarvis-messages');
+            if (!box) return;
+            const ext = (mimeType && mimeType.includes('jpeg')) ? 'jpg' : 'png';
+            const filename = `jarvis_${Date.now()}.${ext}`;
+
+            const wrap = document.createElement('div');
+            wrap.className = 'flex justify-start';
+            wrap.innerHTML = `
+                <div class="max-w-[88%] rounded-2xl rounded-tl-sm bg-zinc-100 dark:bg-surface-850 border border-zinc-200/80 dark:border-zinc-800 p-2 space-y-2 shadow-sm">
+                    <img src="${dataUrl}" alt="${escapeHtml(promptText)}" class="w-full max-h-56 object-cover rounded-xl cursor-pointer hover:opacity-95 transition" />
+                    <div class="flex items-center justify-between gap-2 px-1">
+                        <span class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">${escapeHtml(promptText)}</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="${dataUrl}" download="${filename}" class="px-2 py-0.5 rounded-lg bg-zinc-200/80 dark:bg-zinc-800 text-[10px] font-medium text-zinc-800 dark:text-zinc-200 hover:opacity-80 transition">Download</a>
+                            <button type="button" class="save-pc-img-btn accent-bg px-2 py-0.5 rounded-lg text-[10px] font-semibold transition">Opslaan op PC</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const imgEl = wrap.querySelector('img');
+            imgEl.onclick = async () => {
+                const blob = await (await fetch(dataUrl)).blob();
+                const file = new File([blob], filename, { type: mimeType || 'image/png' });
+                await showFilePreviewModal(file, promptText);
+            };
+            const saveBtn = wrap.querySelector('.save-pc-img-btn');
+            saveBtn.onclick = () => saveDataUrlToLinkedFolder(dataUrl, filename);
+
+            box.appendChild(wrap);
+            box.scrollTop = box.scrollHeight;
         }
 
         async function sendToJarvis(userText) {
