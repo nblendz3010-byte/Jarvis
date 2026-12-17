@@ -356,7 +356,8 @@
             #col-left,
             #col-right,
             #timer-card-header,
-            #timer-stats-row {
+            #timer-stats-row,
+            #jarvis-hud-panel {
                 display: none !important;
             }
             .bento-grid {
@@ -405,6 +406,54 @@
                 transition-duration: 0.01ms !important;
             }
         }
+
+        /* =====================================================================
+           5. J.A.R.V.I.S. ARC-REACTOR ORB & SPRAAK ANIMATIES
+           ===================================================================== */
+        @keyframes jarvisPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent-glow); }
+            50% { transform: scale(1.08); box-shadow: 0 0 18px 4px var(--accent-glow); }
+        }
+        @keyframes jarvisSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes jarvisWave {
+            0%, 100% { transform: scaleY(0.35); }
+            50% { transform: scaleY(1); }
+        }
+        .jarvis-orb {
+            position: relative;
+            border-radius: 9999px;
+            border: 2px solid var(--accent);
+            background: radial-gradient(circle, var(--accent-soft-hover) 0%, transparent 72%);
+            box-shadow: 0 0 12px var(--accent-glow);
+            transition: all 0.25s ease;
+        }
+        .jarvis-orb::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 9999px;
+            border: 1.5px dashed var(--accent);
+            opacity: 0.55;
+        }
+        .jarvis-orb[data-state="listening"] {
+            animation: jarvisPulse 1.25s ease-in-out infinite;
+            background: radial-gradient(circle, var(--accent) 0%, var(--accent-soft) 70%);
+        }
+        .jarvis-orb[data-state="thinking"]::after {
+            opacity: 1;
+            animation: jarvisSpin 1.4s linear infinite;
+        }
+        .jarvis-orb[data-state="speaking"] {
+            animation: jarvisPulse 0.75s ease-in-out infinite;
+        }
+        .mic-listening-ring {
+            box-shadow: 0 0 0 3px var(--accent-soft-hover), 0 0 14px var(--accent-glow);
+            background-color: var(--accent) !important;
+            color: var(--accent-on) !important;
+        }
     </style>
 </head>
 <body class="bg-surface-50 text-zinc-900 dark:bg-surface-950 dark:text-zinc-100 h-screen w-screen overflow-hidden antialiased">
@@ -445,20 +494,41 @@
                 </div>
             </div>
 
-            <!-- Midden: Compacte Command Bar (Ctrl+K) -->
+            <!-- Midden: Compacte Command & J.A.R.V.I.S. Spraakbalk (Ctrl+K) -->
             <div class="relative flex-1 max-w-xl">
-                <div class="flex items-center px-3 py-1.5 rounded-xl bg-white dark:bg-surface-900 border border-zinc-200/90 dark:border-zinc-800 shadow-sm focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition">
-                    <svg class="w-4 h-4 text-zinc-400 shrink-0 mr-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+                <div class="flex items-center px-2.5 py-1 rounded-xl bg-white dark:bg-surface-900 border border-zinc-200/90 dark:border-zinc-800 shadow-sm focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition gap-1.5">
+                    <button
+                        id="jarvis-hud-toggle"
+                        type="button"
+                        onclick="toggleJarvisHud()"
+                        title="Open J.A.R.V.I.S. AI Assistent"
+                        class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg accent-soft-btn text-[10px] font-semibold tracking-wider uppercase shrink-0 transition"
+                    >
+                        <span id="header-jarvis-orb" data-state="idle" class="jarvis-orb w-3.5 h-3.5 inline-block shrink-0"></span>
+                        <span class="hidden sm:inline">J.A.R.V.I.S.</span>
+                    </button>
                     <input 
                         id="command-input" 
                         type="text" 
                         autocomplete="off"
-                        placeholder="Commando, playlist, 't: taak' of 'n: notitie'..." 
-                        class="w-full bg-transparent text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none"
+                        placeholder="Praat of typ tegen Jarvis ('open verslag.pdf', 'timer 45m')..." 
+                        class="w-full bg-transparent text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none px-1"
                     />
-                    <kbd class="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded border border-zinc-200 dark:border-zinc-700 shrink-0 ml-2">Ctrl K</kbd>
+                    <button
+                        id="header-mic-btn"
+                        type="button"
+                        onclick="toggleVoiceInput()"
+                        title="Spreek tegen J.A.R.V.I.S. (Ctrl+Shift+J)"
+                        aria-label="Spreek tegen Jarvis"
+                        class="p-1.5 rounded-lg bg-zinc-100 dark:bg-surface-850 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white border border-zinc-200/70 dark:border-zinc-800 shrink-0 transition"
+                    >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/>
+                        </svg>
+                    </button>
+                    <kbd class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 rounded border border-zinc-200 dark:border-zinc-700 shrink-0">Ctrl K</kbd>
                 </div>
-                <div id="command-results" class="hidden absolute left-0 right-0 top-full mt-1 z-40 border border-zinc-200 dark:border-zinc-800 p-1.5 max-h-52 overflow-y-auto bg-white dark:bg-surface-900 rounded-xl shadow-xl"></div>
+                <div id="command-results" class="hidden absolute left-0 right-0 top-full mt-1 z-40 border border-zinc-200 dark:border-zinc-800 p-1.5 max-h-60 overflow-y-auto bg-white dark:bg-surface-900 rounded-xl shadow-xl"></div>
             </div>
 
             <!-- Rechts: Focus vandaag badge, Live Klok & Instellingen knop -->
@@ -547,6 +617,34 @@
                     <button type="button" onclick="triggerPostureReminder()" class="w-full py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 transition">
                         Test pauze-melding
                     </button>
+                </div>
+
+                <!-- J.A.R.V.I.S. Gemini AI Instellingen -->
+                <div class="pt-3 border-t border-zinc-200/70 dark:border-zinc-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">J.A.R.V.I.S. (Gemini AI)</p>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] font-medium accent-text hover:underline">Gratis API-key ↗</a>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input
+                            id="settings-gemini-key"
+                            type="password"
+                            autocomplete="off"
+                            placeholder="Plak Gemini API-sleutel..."
+                            class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-zinc-100 dark:bg-surface-850 border border-zinc-200/80 dark:border-zinc-800 text-[11px] focus:outline-none"
+                        />
+                        <button type="button" onclick="saveGeminiKeyFromSettings()" class="accent-bg px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">
+                            Bewaar
+                        </button>
+                    </div>
+                    <label class="flex items-center justify-between gap-2 cursor-pointer text-xs pt-0.5">
+                        <span class="text-zinc-700 dark:text-zinc-300">Gesproken stem (TTS)</span>
+                        <input id="settings-tts-toggle" type="checkbox" checked onchange="toggleJarvisTts(this.checked)" class="w-4 h-4 rounded cursor-pointer shrink-0">
+                    </label>
+                    <label class="flex items-center justify-between gap-2 cursor-pointer text-xs">
+                        <span class="text-zinc-700 dark:text-zinc-300">Handsfree ("Hey Jarvis")</span>
+                        <input id="settings-wake-toggle" type="checkbox" onchange="toggleWakeWordMode(this.checked)" class="w-4 h-4 rounded cursor-pointer shrink-0">
+                    </label>
                 </div>
             </div>
         </div>
@@ -959,6 +1057,148 @@
         </div>
     </div>
 
+    <!-- J.A.R.V.I.S. AI HUD CONSOLE (Gemini Spraak & Autonome Actie-Assistent) -->
+    <aside id="jarvis-hud-panel" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-xl rounded-3xl bg-white/95 dark:bg-surface-900/95 backdrop-blur-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-2xl overflow-hidden flex flex-col max-h-[78vh]">
+        <!-- HUD Top Bar -->
+        <div class="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 bg-zinc-50/70 dark:bg-surface-850/70">
+            <div class="flex items-center gap-3 min-w-0">
+                <div id="hud-jarvis-orb" data-state="idle" class="jarvis-orb w-8 h-8 shrink-0 flex items-center justify-center">
+                    <span class="w-2 h-2 rounded-full accent-dot"></span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-xs sm:text-sm font-bold tracking-wider uppercase text-zinc-900 dark:text-white">J.A.R.V.I.S.</h3>
+                        <span id="jarvis-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-medium accent-soft border">Stand-by</span>
+                    </div>
+                    <p id="jarvis-folder-status" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Geen PC-map gekoppeld • Koppel een map om bestanden op naam te openen</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                    id="jarvis-folder-btn"
+                    type="button"
+                    onclick="linkLocalDirectory()"
+                    title="Koppel een map op je PC zodat Jarvis bestanden automatisch voor je kan openen"
+                    class="px-2.5 py-1 rounded-xl text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700 transition"
+                >
+                    📁 Koppel PC-map
+                </button>
+                <button
+                    id="jarvis-wake-pill"
+                    type="button"
+                    onclick="toggleWakeWordMode()"
+                    title="Handsfree modus: zeg 'Hey Jarvis ...' of 'Jarvis ...' zonder te klikken"
+                    class="px-2 py-1 rounded-xl text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 transition"
+                >
+                    🎙️ Handsfree: Uit
+                </button>
+                <button
+                    id="jarvis-tts-pill"
+                    type="button"
+                    onclick="toggleJarvisTts()"
+                    title="Zet gesproken stem van Jarvis aan of uit"
+                    class="p-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700 transition text-xs"
+                >
+                    🔊
+                </button>
+                <button
+                    type="button"
+                    onclick="toggleJarvisHud(false)"
+                    aria-label="Sluit Jarvis paneel"
+                    class="w-7 h-7 rounded-xl flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition text-xs"
+                >
+                    ✕
+                </button>
+            </div>
+        </div>
+
+        <!-- Snelle Gemini API-key banner (enkel zichtbaar zolang er nog geen key is ingevuld) -->
+        <div id="jarvis-key-banner" class="hidden px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/25 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                    Activeer het volledige Gemini-brein (basis-spraakcommando's werken nu al direct!)
+                </p>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold underline text-amber-700 dark:text-amber-300 shrink-0">
+                    Haal gratis key ↗
+                </a>
+            </div>
+            <form onsubmit="saveGeminiKeyInline(event)" class="flex gap-1.5">
+                <input
+                    id="inline-gemini-key"
+                    type="password"
+                    autocomplete="off"
+                    placeholder="Plak hier je Gemini API-key (wordt alleen lokaal op je PC bewaard)..."
+                    class="flex-1 min-w-0 px-2.5 py-1 rounded-xl bg-white dark:bg-surface-900 border border-amber-500/30 text-xs focus:outline-none"
+                />
+                <button type="submit" class="accent-bg px-3 py-1 rounded-xl text-[11px] font-semibold shrink-0">
+                    Activeer
+                </button>
+            </form>
+        </div>
+
+        <!-- Gesprek & Uitgevoerde Acties Feed -->
+        <div id="jarvis-messages" class="flex-1 min-h-[190px] max-h-[46vh] overflow-y-auto px-4 py-3 space-y-2.5 text-xs">
+            <!-- Welkomstbericht wordt via JS gevuld -->
+        </div>
+
+        <!-- Live spraak-ondertiteling tijdens luisteren -->
+        <div id="jarvis-live-transcript" class="hidden px-4 py-1.5 bg-zinc-100/80 dark:bg-surface-850 border-t border-zinc-200/60 dark:border-zinc-800 text-[11px] italic accent-text truncate">
+            Luistert...
+        </div>
+
+        <!-- HUD Input & Spreekknop -->
+        <form onsubmit="handleJarvisFormSubmit(event)" class="p-3 border-t border-zinc-200/70 dark:border-zinc-800 bg-zinc-50/50 dark:bg-surface-850/60 flex items-center gap-2">
+            <button
+                id="hud-mic-btn"
+                type="button"
+                onclick="toggleVoiceInput()"
+                title="Klik en spreek tegen Jarvis"
+                class="w-9 h-9 rounded-2xl bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-300 dark:hover:bg-zinc-700 flex items-center justify-center shrink-0 transition"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/>
+                </svg>
+            </button>
+            <input
+                id="jarvis-chat-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Vraag Jarvis iets ('Start 50m focus en zet regen aan', 'Open bestand ...')"
+                class="flex-1 min-w-0 px-3 py-2 rounded-2xl bg-white dark:bg-surface-900 border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
+            />
+            <button type="submit" class="accent-bg px-4 py-2 rounded-2xl text-xs font-semibold shrink-0 shadow-sm transition">
+                Stuur
+            </button>
+        </form>
+    </aside>
+
+    <!-- MODAL: In-App Bestandspreview (opent PDF, afbeeldingen, tekst, code, audio & video direct zonder popup-blokkade) -->
+    <div id="file-preview-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-4xl h-[85vh] rounded-3xl bg-white dark:bg-surface-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+                <div class="min-w-0">
+                    <h3 id="preview-file-title" class="text-sm font-semibold text-zinc-900 dark:text-white truncate">Bestand</h3>
+                    <p id="preview-file-meta" class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate"></p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="preview-open-tab-btn" href="#" target="_blank" rel="noopener noreferrer" class="accent-bg px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+                        Open in nieuw tabblad ↗
+                    </a>
+                    <a id="preview-download-btn" href="#" download class="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-xs font-medium hover:bg-zinc-200 dark:hover:bg-zinc-700 transition">
+                        Download
+                    </a>
+                    <button type="button" onclick="closeFilePreviewModal()" class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white flex items-center justify-center text-sm transition">
+                        ✕
+                    </button>
+                </div>
+            </div>
+            <div id="preview-file-body" class="flex-1 min-h-0 bg-zinc-50 dark:bg-surface-950 overflow-auto flex items-center justify-center p-2">
+                <!-- Dynamische preview -->
+            </div>
+        </div>
+    </div>
+
     <script>
         // =========================================================================
         // 1. STATE, THEMA'S & STANDAARDGEGEVENS
@@ -970,7 +1210,8 @@
             NOTES: 'jarvis_notes_v1',
             SCRATCHPAD: 'jarvis_scratchpad_v1',
             STUDY_LOG: 'jarvis_study_log_v1',
-            SETTINGS: 'jarvis_settings_v1'
+            SETTINGS: 'jarvis_settings_v1',
+            GEMINI_KEY: 'jarvis_gemini_key_v1'
         };
 
         const ACCENT_THEMES = [
@@ -1052,7 +1293,9 @@
                 accent: loadedSettings.accent || 'blue',
                 musicProtocol: loadedSettings.musicProtocol || 'direct',
                 autoMusicOnFocus: !!loadedSettings.autoMusicOnFocus,
-                postureReminder: loadedSettings.postureReminder !== false
+                postureReminder: loadedSettings.postureReminder !== false,
+                jarvisTts: loadedSettings.jarvisTts !== false,
+                jarvisWakeWord: !!loadedSettings.jarvisWakeWord
             }
         };
 
@@ -2373,6 +2616,9 @@
                 e.preventDefault();
                 commandInput.focus();
                 commandInput.select();
+            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'j') {
+                e.preventDefault();
+                toggleVoiceInput();
             } else if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
                 e.preventDefault();
                 commandInput.focus();
@@ -2381,6 +2627,8 @@
                 closePlaylistModal();
                 closeShortcutModal();
                 closeCustomTimerModal();
+                closeFilePreviewModal();
+                toggleJarvisHud(false);
             }
         });
 
@@ -2405,33 +2653,51 @@
             const matches = [];
             state.playlists.forEach(pl => {
                 if (pl.name.toLowerCase().includes(q.toLowerCase())) {
-                    matches.push({ label: `Apple Music: ${pl.name}`, action: () => launchAppleMusic(pl) });
+                    matches.push({ label: `🎵 Apple Music: ${pl.name}`, action: () => launchAppleMusic(pl) });
                 }
             });
             state.shortcuts.forEach(sc => {
                 if (sc.name.toLowerCase().includes(q.toLowerCase())) {
-                    matches.push({ label: `Open: ${sc.name}`, action: () => window.open(sc.url, '_blank') });
+                    matches.push({ label: `↗ Open: ${sc.name}`, action: () => window.open(sc.url, '_blank') });
                 }
             });
-
-            if (matches.length > 0) {
-                commandResults.innerHTML = '';
-                matches.forEach(m => {
-                    const btn = document.createElement('button');
-                    btn.className = 'w-full text-left px-3 py-2 rounded-xl text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-between';
-                    btn.innerHTML = `<span>${escapeHtml(m.label)}</span><span class="text-zinc-400">Uitvoeren ↵</span>`;
-                    btn.onclick = () => {
-                        m.action();
-                        commandInput.value = '';
-                        commandResults.classList.add('hidden');
-                    };
-                    commandResults.appendChild(btn);
-                });
-                commandResults.classList.remove('hidden');
-            } else {
-                commandResults.innerHTML = '<div class="px-3 py-2 text-xs text-zinc-400">Tip: Begin met <code class="font-mono">t:</code> voor een taak of <code class="font-mono">n:</code> voor een snelle notitie.</div>';
-                commandResults.classList.remove('hidden');
+            if (jarvisFs.files.length > 0) {
+                jarvisFs.files
+                    .filter(f => f.path.toLowerCase().includes(q.toLowerCase()))
+                    .slice(0, 4)
+                    .forEach(f => {
+                        matches.push({ label: `📄 Bestand: ${f.path}`, action: () => openIndexedFileEntry(f) });
+                    });
             }
+
+            commandResults.innerHTML = '';
+
+            // Altijd bovenaan: Vraag aan J.A.R.V.I.S.
+            const askBtn = document.createElement('button');
+            askBtn.type = 'button';
+            askBtn.className = 'w-full text-left px-3 py-2 rounded-xl text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-between gap-2 accent-text font-medium';
+            askBtn.innerHTML = `<span class="truncate">✨ Vraag J.A.R.V.I.S.: "${escapeHtml(q)}"</span><span class="text-[11px] opacity-80 shrink-0">Enter ↵</span>`;
+            askBtn.onclick = () => {
+                const promptText = q;
+                commandInput.value = '';
+                commandResults.classList.add('hidden');
+                sendToJarvis(promptText);
+            };
+            commandResults.appendChild(askBtn);
+
+            matches.forEach(m => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left px-3 py-2 rounded-xl text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-between';
+                btn.innerHTML = `<span class="truncate">${escapeHtml(m.label)}</span><span class="text-zinc-400 shrink-0 ml-2">Open</span>`;
+                btn.onclick = () => {
+                    m.action();
+                    commandInput.value = '';
+                    commandResults.classList.add('hidden');
+                };
+                commandResults.appendChild(btn);
+            });
+            commandResults.classList.remove('hidden');
         });
 
         commandInput.addEventListener('keydown', (e) => {
@@ -2440,22 +2706,21 @@
                 const val = commandInput.value.trim();
                 if (!val) return;
 
+                commandInput.value = '';
+                commandResults.classList.add('hidden');
+
                 if (val.toLowerCase().startsWith('t:')) {
                     addTask(val.slice(2));
                     showToast('Taak toegevoegd');
                 } else if (val.toLowerCase().startsWith('n:')) {
                     addQuickNote(val.slice(2));
                 } else {
-                    const pl = state.playlists.find(p => p.name.toLowerCase().includes(val.toLowerCase()));
-                    if (pl) launchAppleMusic(pl);
-                    else {
-                        const sc = state.shortcuts.find(s => s.name.toLowerCase().includes(val.toLowerCase()));
-                        if (sc) window.open(sc.url, '_blank');
-                        else addQuickNote(val);
-                    }
+                    const exactPl = state.playlists.find(p => p.name.toLowerCase() === val.toLowerCase());
+                    const exactSc = state.shortcuts.find(s => s.name.toLowerCase() === val.toLowerCase());
+                    if (exactPl) launchAppleMusic(exactPl);
+                    else if (exactSc) window.open(exactSc.url, '_blank');
+                    else sendToJarvis(val);
                 }
-                commandInput.value = '';
-                commandResults.classList.add('hidden');
             }
         });
 
@@ -2503,6 +2768,1284 @@
             });
         }
 
+        // =========================================================================
+        // 10. J.A.R.V.I.S. — GEMINI AI, SPRAAKHERKENNING, TTS & PC-BESTANDSTOEGANG
+        // =========================================================================
+        const GEMINI_MODELS = [
+            'gemini-flash-latest',
+            'gemini-3.8-flash',
+            'gemini-2.5-flash',
+            'gemini-2.0-flash'
+        ];
+        let preferredGeminiModel = GEMINI_MODELS[0];
+        let jarvisHistory = []; // Gemini multi-turn conversation contents
+        let activePreviewBlobUrl = null;
+
+        // --- 10A. Lokale PC-map koppeling (File System Access API + IndexedDB) ---
+        const jarvisFs = {
+            dirHandle: null,
+            dirName: '',
+            files: [], // [{ name, path, ext, handle }]
+            needsPermission: false
+        };
+
+        function openFsDb() {
+            return new Promise((resolve, reject) => {
+                if (!('indexedDB' in window)) return reject(new Error('Geen IndexedDB'));
+                const req = indexedDB.open('jarvis_fs_db_v1', 1);
+                req.onupgradeneeded = () => {
+                    if (!req.result.objectStoreNames.contains('handles')) {
+                        req.result.createObjectStore('handles');
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveDirHandleToDb(handle) {
+            try {
+                const db = await openFsDb();
+                const tx = db.transaction('handles', 'readwrite');
+                tx.objectStore('handles').put(handle, 'workspace_dir');
+            } catch (e) {}
+        }
+
+        async function loadDirHandleFromDb() {
+            try {
+                const db = await openFsDb();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction('handles', 'readonly');
+                    const req = tx.objectStore('handles').get('workspace_dir');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function restoreSavedDirectory() {
+            const saved = await loadDirHandleFromDb();
+            if (!saved) return;
+            jarvisFs.dirHandle = saved;
+            jarvisFs.dirName = saved.name;
+            try {
+                const perm = await saved.queryPermission({ mode: 'read' });
+                if (perm === 'granted') {
+                    jarvisFs.needsPermission = false;
+                    await indexDirectoryFiles(saved);
+                } else {
+                    jarvisFs.needsPermission = true;
+                    updateFolderStatusUI();
+                }
+            } catch (e) {
+                updateFolderStatusUI();
+            }
+        }
+
+        function updateFolderStatusUI() {
+            const statusEl = document.getElementById('jarvis-folder-status');
+            const btnEl = document.getElementById('jarvis-folder-btn');
+            if (!statusEl || !btnEl) return;
+
+            if (!jarvisFs.dirHandle) {
+                statusEl.textContent = 'Geen PC-map gekoppeld • Koppel een map om bestanden op naam te openen';
+                btnEl.textContent = '📁 Koppel PC-map';
+            } else if (jarvisFs.needsPermission) {
+                statusEl.textContent = `Map "${jarvisFs.dirName}" onthouden • Klik op Heractiveer voor toegang`;
+                btnEl.textContent = `🔓 Heractiveer ${jarvisFs.dirName}`;
+            } else {
+                statusEl.textContent = `PC-map actief: ${jarvisFs.dirName} (${jarvisFs.files.length} bestanden geïndexeerd)`;
+                btnEl.textContent = `📁 ${jarvisFs.dirName} (${jarvisFs.files.length})`;
+            }
+        }
+
+        async function linkLocalDirectory() {
+            if (jarvisFs.dirHandle && jarvisFs.needsPermission) {
+                try {
+                    const perm = await jarvisFs.dirHandle.requestPermission({ mode: 'read' });
+                    if (perm === 'granted') {
+                        jarvisFs.needsPermission = false;
+                        await indexDirectoryFiles(jarvisFs.dirHandle);
+                        showToast(`Map "${jarvisFs.dirName}" weer actief (${jarvisFs.files.length} bestanden)`);
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            if (!('showDirectoryPicker' in window)) {
+                showToast('Gebruik Chrome of Edge om een lokale PC-map te koppelen.');
+                return;
+            }
+
+            try {
+                const handle = await window.showDirectoryPicker({ mode: 'read' });
+                jarvisFs.dirHandle = handle;
+                jarvisFs.dirName = handle.name;
+                jarvisFs.needsPermission = false;
+                await saveDirHandleToDb(handle);
+                await indexDirectoryFiles(handle);
+                showToast(`PC-map "${handle.name}" gekoppeld (${jarvisFs.files.length} bestanden)`);
+                appendJarvisActionChip(`📁 Map gekoppeld: ${handle.name} (${jarvisFs.files.length} bestanden)`);
+            } catch (err) {
+                if (err && err.name !== 'AbortError') {
+                    showToast('Kon map niet koppelen.');
+                }
+            }
+        }
+
+        async function indexDirectoryFiles(dirHandle) {
+            const collected = [];
+            const SKIP_DIRS = new Set(['node_modules', '.git', '.gemini', 'AppData', '$RECYCLE.BIN', 'dist', 'build', '.next']);
+            const MAX_FILES = 900;
+            const MAX_DEPTH = 3;
+
+            async function walk(handle, prefix, depth) {
+                if (collected.length >= MAX_FILES || depth > MAX_DEPTH) return;
+                for await (const entry of handle.values()) {
+                    if (collected.length >= MAX_FILES) break;
+                    if (entry.kind === 'file') {
+                        const ext = entry.name.includes('.') ? entry.name.split('.').pop().toLowerCase() : '';
+                        collected.push({
+                            name: entry.name,
+                            path: prefix ? `${prefix}/${entry.name}` : entry.name,
+                            ext,
+                            handle: entry
+                        });
+                    } else if (entry.kind === 'directory' && depth < MAX_DEPTH && !SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.')) {
+                        await walk(entry, prefix ? `${prefix}/${entry.name}` : entry.name, depth + 1);
+                    }
+                }
+            }
+
+            try {
+                await walk(dirHandle, '', 0);
+                jarvisFs.files = collected;
+            } catch (e) {
+                console.warn('Indexeren mislukt:', e);
+            }
+            updateFolderStatusUI();
+        }
+
+        function findMatchingFiles(query) {
+            const q = String(query || '').trim().toLowerCase();
+            if (!q) return jarvisFs.files.slice(0, 15);
+            const tokens = q.split(/\s+/).filter(Boolean);
+
+            const scored = [];
+            for (const f of jarvisFs.files) {
+                const nameLow = f.name.toLowerCase();
+                const pathLow = f.path.toLowerCase();
+                const baseLow = nameLow.replace(/\.[^.]+$/, '');
+                let score = 0;
+
+                if (nameLow === q || baseLow === q) score = 100;
+                else if (nameLow.startsWith(q)) score = 85;
+                else if (nameLow.includes(q)) score = 70;
+                else if (pathLow.includes(q)) score = 55;
+                else if (tokens.every(t => pathLow.includes(t))) score = 45;
+                else {
+                    const matched = tokens.filter(t => t.length > 2 && pathLow.includes(t)).length;
+                    if (matched > 0) score = matched * 15;
+                }
+
+                if (score > 0) scored.push({ file: f, score });
+            }
+            scored.sort((a, b) => b.score - a.score);
+            return scored.map(s => s.file);
+        }
+
+        async function openIndexedFileEntry(fileEntry) {
+            try {
+                const perm = await fileEntry.handle.queryPermission({ mode: 'read' });
+                if (perm !== 'granted') {
+                    const req = await fileEntry.handle.requestPermission({ mode: 'read' });
+                    if (req !== 'granted') {
+                        showToast('Toegang tot bestand geweigerd.');
+                        return false;
+                    }
+                }
+                const file = await fileEntry.handle.getFile();
+                await showFilePreviewModal(file, fileEntry.path);
+                return true;
+            } catch (err) {
+                // Als requestPermission een gebruikersklik vereist (na handsfree spraak): toon 1-klik knop in HUD
+                appendJarvisQuickLaunchButton(`🔓 Klik om "${fileEntry.name}" te openen`, async () => {
+                    if (jarvisFs.dirHandle) {
+                        await jarvisFs.dirHandle.requestPermission({ mode: 'read' });
+                        jarvisFs.needsPermission = false;
+                        await indexDirectoryFiles(jarvisFs.dirHandle);
+                    }
+                    const f = await fileEntry.handle.getFile();
+                    await showFilePreviewModal(f, fileEntry.path);
+                });
+                return false;
+            }
+        }
+
+        async function showFilePreviewModal(file, displayPath = '') {
+            if (activePreviewBlobUrl) {
+                URL.revokeObjectURL(activePreviewBlobUrl);
+                activePreviewBlobUrl = null;
+            }
+
+            const blobUrl = URL.createObjectURL(file);
+            activePreviewBlobUrl = blobUrl;
+
+            const modal = document.getElementById('file-preview-modal');
+            const titleEl = document.getElementById('preview-file-title');
+            const metaEl = document.getElementById('preview-file-meta');
+            const bodyEl = document.getElementById('preview-file-body');
+            const openTabBtn = document.getElementById('preview-open-tab-btn');
+            const downloadBtn = document.getElementById('preview-download-btn');
+
+            const kb = (file.size / 1024).toFixed(1);
+            titleEl.textContent = file.name;
+            metaEl.textContent = `${displayPath || file.name} • ${kb} KB`;
+            openTabBtn.href = blobUrl;
+            downloadBtn.href = blobUrl;
+            downloadBtn.download = file.name;
+
+            const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+            const type = file.type || '';
+
+            bodyEl.innerHTML = '';
+
+            if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+                bodyEl.innerHTML = `<img src="${blobUrl}" alt="${escapeHtml(file.name)}" class="max-w-full max-h-full object-contain rounded-xl shadow-md" />`;
+            } else if (type === 'application/pdf' || ext === 'pdf') {
+                bodyEl.innerHTML = `<iframe src="${blobUrl}" class="w-full h-full rounded-xl border-0 bg-white"></iframe>`;
+            } else if (type.startsWith('video/') || ['mp4', 'webm', 'mov'].includes(ext)) {
+                bodyEl.innerHTML = `<video src="${blobUrl}" controls autoplay class="max-w-full max-h-full rounded-xl"></video>`;
+            } else if (type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(ext)) {
+                bodyEl.innerHTML = `<div class="p-8 text-center space-y-4"><p class="text-sm font-medium">${escapeHtml(file.name)}</p><audio src="${blobUrl}" controls autoplay></audio></div>`;
+            } else if (type.startsWith('text/') || ['txt', 'md', 'json', 'csv', 'js', 'ts', 'py', 'html', 'css', 'xml', 'log', 'yml', 'yaml'].includes(ext)) {
+                const textContent = await file.text();
+                bodyEl.innerHTML = `<pre class="w-full h-full p-4 overflow-auto text-xs font-mono text-zinc-800 dark:text-zinc-200 whitespace-pre-wrap">${escapeHtml(textContent.slice(0, 150000))}</pre>`;
+            } else {
+                bodyEl.innerHTML = `
+                    <div class="text-center p-8 space-y-3 max-w-sm">
+                        <div class="w-12 h-12 rounded-2xl accent-soft border mx-auto flex items-center justify-center text-xl">📄</div>
+                        <p class="text-sm font-semibold text-zinc-900 dark:text-white">${escapeHtml(file.name)}</p>
+                        <p class="text-xs text-zinc-500">Dit bestandstype (${escapeHtml(ext || 'bestand')}) is klaar om te openen of te downloaden op je PC.</p>
+                    </div>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeFilePreviewModal() {
+            const modal = document.getElementById('file-preview-modal');
+            if (modal) modal.classList.add('hidden');
+            const bodyEl = document.getElementById('preview-file-body');
+            if (bodyEl) bodyEl.innerHTML = '';
+        }
+
+        // --- 10B. HUD UI, API-Sleutel & Berichten ---
+        function getGeminiApiKey() {
+            return (localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '').trim();
+        }
+
+        function updateJarvisAuthUI() {
+            const hasKey = !!getGeminiApiKey();
+            const banner = document.getElementById('jarvis-key-banner');
+            if (banner) banner.classList.toggle('hidden', hasKey);
+            const settingsInput = document.getElementById('settings-gemini-key');
+            if (settingsInput && hasKey && !settingsInput.value) {
+                settingsInput.placeholder = '•••••••• (API-key actief)';
+            }
+        }
+
+        function saveGeminiKeyFromSettings() {
+            const input = document.getElementById('settings-gemini-key');
+            const val = (input.value || '').trim();
+            if (!val) {
+                localStorage.removeItem(STORAGE_KEYS.GEMINI_KEY);
+                input.placeholder = 'Plak Gemini API-sleutel...';
+                showToast('Gemini API-key verwijderd');
+            } else {
+                localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, val);
+                input.value = '';
+                showToast('J.A.R.V.I.S. Gemini AI geactiveerd!');
+            }
+            updateJarvisAuthUI();
+        }
+
+        function saveGeminiKeyInline(e) {
+            e.preventDefault();
+            const input = document.getElementById('inline-gemini-key');
+            const val = (input.value || '').trim();
+            if (!val) return;
+            localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, val);
+            input.value = '';
+            updateJarvisAuthUI();
+            showToast('Gemini AI gekoppeld! J.A.R.V.I.S. is volledig online.');
+            appendJarvisMessage('assistant', 'Systemen volledig gekoppeld, meneer. Alle Gemini-functies staan tot uw beschikking.');
+            speakJarvis('Systemen volledig gekoppeld. Ik sta tot uw beschikking.');
+        }
+
+        function toggleJarvisHud(forceState = null) {
+            const panel = document.getElementById('jarvis-hud-panel');
+            if (!panel) return;
+            const willOpen = forceState !== null ? forceState : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !willOpen);
+            updateJarvisAuthUI();
+            if (willOpen) {
+                setTimeout(() => {
+                    const inp = document.getElementById('jarvis-chat-input');
+                    if (inp) inp.focus();
+                }, 40);
+            }
+        }
+
+        function setJarvisOrbState(orbState, statusLabel = null) {
+            ['header-jarvis-orb', 'hud-jarvis-orb'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.setAttribute('data-state', orbState);
+            });
+            const pill = document.getElementById('jarvis-status-pill');
+            if (pill) {
+                const defaultLabels = {
+                    idle: state.settings.jarvisWakeWord ? 'Handsfree actief' : 'Stand-by',
+                    listening: 'Luistert...',
+                    thinking: 'Denkt na...',
+                    speaking: 'Spreekt...'
+                };
+                pill.textContent = statusLabel || defaultLabels[orbState] || 'Stand-by';
+            }
+        }
+
+        function appendJarvisMessage(role, text) {
+            const box = document.getElementById('jarvis-messages');
+            if (!box) return;
+            const wrap = document.createElement('div');
+            if (role === 'user') {
+                wrap.className = 'flex justify-end';
+                wrap.innerHTML = `<div class="max-w-[82%] px-3 py-2 rounded-2xl rounded-tr-sm accent-bg text-xs font-medium shadow-sm">${escapeHtml(text)}</div>`;
+            } else {
+                wrap.className = 'flex justify-start';
+                wrap.innerHTML = `
+                    <div class="max-w-[88%] px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-zinc-100 dark:bg-surface-850 border border-zinc-200/80 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 leading-relaxed">
+                        <span class="block text-[9px] font-bold uppercase tracking-wider accent-text mb-0.5">J.A.R.V.I.S.</span>
+                        ${escapeHtml(text)}
+                    </div>
+                `;
+            }
+            box.appendChild(wrap);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function appendJarvisActionChip(label) {
+            const box = document.getElementById('jarvis-messages');
+            if (!box) return;
+            const chip = document.createElement('div');
+            chip.className = 'flex justify-start';
+            chip.innerHTML = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-medium accent-soft border">${escapeHtml(label)}</span>`;
+            box.appendChild(chip);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function appendJarvisQuickLaunchButton(label, onClickFn) {
+            const box = document.getElementById('jarvis-messages');
+            if (!box) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'flex justify-start';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'accent-bg px-3 py-1.5 rounded-xl text-xs font-semibold shadow-sm transition';
+            btn.textContent = label;
+            btn.onclick = () => onClickFn();
+            wrap.appendChild(btn);
+            box.appendChild(wrap);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // --- 10C. Spraaksynthese (TTS) & Spraakherkenning (STT + "Hey Jarvis") ---
+        let isJarvisSpeaking = false;
+
+        function toggleJarvisTts(explicitVal = null) {
+            state.settings.jarvisTts = explicitVal !== null ? !!explicitVal : !state.settings.jarvisTts;
+            persistState();
+            const pill = document.getElementById('jarvis-tts-pill');
+            if (pill) pill.textContent = state.settings.jarvisTts ? '🔊' : '🔇';
+            const chk = document.getElementById('settings-tts-toggle');
+            if (chk) chk.checked = state.settings.jarvisTts;
+            if (!state.settings.jarvisTts && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        function speakJarvis(rawText) {
+            if (!state.settings.jarvisTts || !('speechSynthesis' in window) || !rawText) return;
+            try {
+                window.speechSynthesis.cancel();
+                const clean = String(rawText).replace(/[*_`#]/g, '').trim();
+                if (!clean) return;
+
+                const utter = new SpeechSynthesisUtterance(clean);
+                utter.lang = 'nl-NL';
+                utter.rate = 1.04;
+                utter.pitch = 0.96;
+
+                const voices = window.speechSynthesis.getVoices();
+                const nlVoice = voices.find(v => v.lang.toLowerCase().startsWith('nl') && /maarten|bart|google|natural|online/i.test(v.name))
+                    || voices.find(v => v.lang.toLowerCase().startsWith('nl'));
+                if (nlVoice) utter.voice = nlVoice;
+
+                utter.onstart = () => {
+                    isJarvisSpeaking = true;
+                    setJarvisOrbState('speaking');
+                };
+                utter.onend = () => {
+                    isJarvisSpeaking = false;
+                    setJarvisOrbState(isVoiceListening ? 'listening' : 'idle');
+                };
+                utter.onerror = () => {
+                    isJarvisSpeaking = false;
+                    setJarvisOrbState('idle');
+                };
+                window.speechSynthesis.speak(utter);
+            } catch (e) {}
+        }
+
+        const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        let isVoiceListening = false;
+        let singleShotListening = false;
+
+        function updateMicButtonsUI(active) {
+            ['header-mic-btn', 'hud-mic-btn'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('mic-listening-ring', active);
+            });
+        }
+
+        function toggleWakeWordMode(explicitVal = null) {
+            if (!SpeechRecognitionClass) {
+                showToast('Spraakherkenning wordt ondersteund in Chrome en Edge.');
+                return;
+            }
+            state.settings.jarvisWakeWord = explicitVal !== null ? !!explicitVal : !state.settings.jarvisWakeWord;
+            persistState();
+
+            const pill = document.getElementById('jarvis-wake-pill');
+            if (pill) {
+                pill.textContent = state.settings.jarvisWakeWord ? '🎙️ Handsfree: Aan' : '🎙️ Handsfree: Uit';
+                pill.className = state.settings.jarvisWakeWord
+                    ? 'px-2 py-1 rounded-xl text-[10px] font-semibold accent-soft border transition'
+                    : 'px-2 py-1 rounded-xl text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 transition';
+            }
+            const chk = document.getElementById('settings-wake-toggle');
+            if (chk) chk.checked = state.settings.jarvisWakeWord;
+
+            if (state.settings.jarvisWakeWord) {
+                startSpeechEngine(false);
+                showToast('Handsfree actief: zeg "Jarvis ..." om een opdracht te geven');
+            } else if (recognition && !singleShotListening) {
+                try { recognition.stop(); } catch (e) {}
+            }
+        }
+
+        function toggleVoiceInput() {
+            if (!SpeechRecognitionClass) {
+                showToast('Spraakherkenning vereist Chrome of Edge.');
+                toggleJarvisHud(true);
+                return;
+            }
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+            if (singleShotListening) {
+                singleShotListening = false;
+                if (recognition && !state.settings.jarvisWakeWord) {
+                    try { recognition.stop(); } catch (e) {}
+                }
+                updateMicButtonsUI(false);
+                setJarvisOrbState('idle');
+                return;
+            }
+
+            toggleJarvisHud(true);
+            startSpeechEngine(true);
+        }
+
+        function startSpeechEngine(isSingleShot) {
+            if (!SpeechRecognitionClass) return;
+            singleShotListening = isSingleShot;
+
+            if (recognition) {
+                try { recognition.abort(); } catch (e) {}
+            }
+
+            recognition = new SpeechRecognitionClass();
+            recognition.lang = 'nl-NL';
+            recognition.interimResults = true;
+            recognition.continuous = !isSingleShot;
+
+            const transcriptBar = document.getElementById('jarvis-live-transcript');
+
+            recognition.onstart = () => {
+                isVoiceListening = true;
+                updateMicButtonsUI(isSingleShot);
+                setJarvisOrbState(isSingleShot ? 'listening' : 'idle');
+                if (isSingleShot && transcriptBar) {
+                    transcriptBar.textContent = 'Jarvis luistert... spreek nu';
+                    transcriptBar.classList.remove('hidden');
+                }
+            };
+
+            recognition.onresult = (event) => {
+                if (isJarvisSpeaking && !singleShotListening) return;
+
+                let interim = '';
+                let finalText = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const txt = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) finalText += txt;
+                    else interim += txt;
+                }
+
+                if (singleShotListening && transcriptBar && (interim || finalText)) {
+                    transcriptBar.textContent = `🎙️ "${(finalText || interim).trim()}"`;
+                    transcriptBar.classList.remove('hidden');
+                }
+
+                const cleanFinal = finalText.trim();
+                if (!cleanFinal) return;
+
+                if (singleShotListening) {
+                    singleShotListening = false;
+                    updateMicButtonsUI(false);
+                    if (transcriptBar) transcriptBar.classList.add('hidden');
+                    sendToJarvis(cleanFinal);
+                } else if (state.settings.jarvisWakeWord) {
+                    const lower = cleanFinal.toLowerCase();
+                    const wakeMatch = lower.match(/(?:hey\s+|hé\s+|oké\s+|oke\s+)?jarvis[\s,:]*(.*)/i);
+                    if (wakeMatch) {
+                        const cmd = (wakeMatch[1] || '').trim();
+                        toggleJarvisHud(true);
+                        if (cmd) {
+                            sendToJarvis(cmd);
+                        } else {
+                            singleShotListening = true;
+                            updateMicButtonsUI(true);
+                            setJarvisOrbState('listening');
+                            speakJarvis('Ja, ik luister.');
+                        }
+                    }
+                }
+            };
+
+            recognition.onerror = (e) => {
+                if (e.error === 'not-allowed') {
+                    showToast('Geef microfoontoegang in je browser om met Jarvis te praten.');
+                    state.settings.jarvisWakeWord = false;
+                    singleShotListening = false;
+                    updateMicButtonsUI(false);
+                }
+            };
+
+            recognition.onend = () => {
+                isVoiceListening = false;
+                if (transcriptBar) transcriptBar.classList.add('hidden');
+                updateMicButtonsUI(false);
+                if (state.settings.jarvisWakeWord) {
+                    setTimeout(() => {
+                        if (state.settings.jarvisWakeWord && !singleShotListening) startSpeechEngine(false);
+                    }, 350);
+                } else if (!isJarvisSpeaking) {
+                    setJarvisOrbState('idle');
+                }
+            };
+
+            try {
+                recognition.start();
+            } catch (e) {}
+        }
+
+        // --- 10D. Autonome Jarvis Tools (voert acties direct uit) ---
+        const JARVIS_TOOL_DECLARATIONS = [
+            {
+                name: 'control_timer',
+                description: 'Bestuur de ronde Focus Klok / timer of open het zwevende voorgrond-venster.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        action: {
+                            type: 'STRING',
+                            description: 'Kies uit: start, pause, reset, set_and_start, set_only, log_manual, always_on_top'
+                        },
+                        minutes: {
+                            type: 'NUMBER',
+                            description: 'Aantal minuten (1 tot 180) bij set_and_start of set_only.'
+                        },
+                        is_break: {
+                            type: 'BOOLEAN',
+                            description: 'True als het een pauze betreft, anders false.'
+                        }
+                    },
+                    required: ['action']
+                }
+            },
+            {
+                name: 'manage_tasks',
+                description: 'Beheer de takenlijst bij Prioriteiten Vandaag: toevoegen, afvinken, verwijderen of afgeronde taken wissen.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        action: {
+                            type: 'STRING',
+                            description: 'Kies uit: add, complete, delete, clear_completed'
+                        },
+                        task_text: {
+                            type: 'STRING',
+                            description: 'Tekst van de nieuwe taak (bij add) of zoekterm van bestaande taak (bij complete/delete).'
+                        }
+                    },
+                    required: ['action']
+                }
+            },
+            {
+                name: 'manage_notes',
+                description: 'Sla een snelle notitie met tijdstempel op of schrijf tekst in het vrije kladblok.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        action: {
+                            type: 'STRING',
+                            description: 'Kies uit: add_note, append_scratchpad, replace_scratchpad'
+                        },
+                        content: {
+                            type: 'STRING',
+                            description: 'De tekst om op te slaan.'
+                        }
+                    },
+                    required: ['action', 'content']
+                }
+            },
+            {
+                name: 'control_music',
+                description: 'Start of stop een Apple Music / focus afspeellijst of achtergrondgeluid (bruine ruis of regen).',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        action: {
+                            type: 'STRING',
+                            description: 'Kies uit: play_playlist, stop_music, start_ambient, stop_ambient'
+                        },
+                        playlist_query: {
+                            type: 'STRING',
+                            description: 'Naam of sfeer van de playlist, bijv. Pure Focus, Beatstrumentals, Workout, Lo-Fi.'
+                        },
+                        ambient_type: {
+                            type: 'STRING',
+                            description: 'brown (voor bruine ruis) of rain (voor regen).'
+                        }
+                    },
+                    required: ['action']
+                }
+            },
+            {
+                name: 'open_app_or_website',
+                description: 'Open een website, web-app, zoekopdracht (Google/YouTube) of opgeslagen snelkoppeling.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        target: {
+                            type: 'STRING',
+                            description: 'Naam van app/site (bijv. YouTube, Agenda, Mail, Apple Music, GitHub, Toledo, Canvas, ChatGPT, Google) of volledige https:// URL.'
+                        },
+                        search_query: {
+                            type: 'STRING',
+                            description: 'Optionele zoekopdracht om direct op Google of YouTube te zoeken.'
+                        },
+                        save_as_shortcut: {
+                            type: 'BOOLEAN',
+                            description: 'Sla deze link ook permanent op in Snelstart indien gevraagd.'
+                        }
+                    },
+                    required: ['target']
+                }
+            },
+            {
+                name: 'open_local_file',
+                description: 'Zoek en open direct een bestand uit de gekoppelde PC-map van de gebruiker op basis van (een deel van) de bestandsnaam.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        filename_query: {
+                            type: 'STRING',
+                            description: 'De naam of zoekterm van het bestand dat geopend moet worden (bijv. verslag, planning.pdf, index.html).'
+                        }
+                    },
+                    required: ['filename_query']
+                }
+            },
+            {
+                name: 'list_local_files',
+                description: 'Toon of doorzoek de bestanden in de gekoppelde PC-map.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        search_query: {
+                            type: 'STRING',
+                            description: 'Optionele filterterm of bestandsextensie (bijv. pdf, samenvatting).'
+                        }
+                    }
+                }
+            },
+            {
+                name: 'change_settings',
+                description: 'Verander weergavemodus (donker/licht/systeem) of themakleur van Jarvis-lite.',
+                parameters: {
+                    type: 'OBJECT',
+                    properties: {
+                        theme_mode: {
+                            type: 'STRING',
+                            description: 'light, dark of system'
+                        },
+                        accent_color: {
+                            type: 'STRING',
+                            description: 'blue, indigo, violet, rose, amber, emerald of graphite'
+                        }
+                    }
+                }
+            }
+        ];
+
+        function safeOpenExternalUrl(url, label) {
+            const win = window.open(url, '_blank', 'noopener,noreferrer');
+            if (win) {
+                appendJarvisActionChip(`↗ Geopend: ${label}`);
+                return { status: 'opened', url };
+            } else {
+                appendJarvisQuickLaunchButton(`↗ Klik om ${label} te openen`, () => {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                });
+                return { status: 'ready_button_shown', note: 'Browser popup-beveiliging actief; directe open-knop getoond.', url };
+            }
+        }
+
+        async function executeJarvisTool(name, args = {}) {
+            switch (name) {
+                case 'control_timer': {
+                    const act = args.action;
+                    const mins = Math.max(1, Math.min(180, Math.round(Number(args.minutes) || 25)));
+                    const isBrk = !!args.is_break;
+                    if (act === 'set_and_start') {
+                        const lbl = `${mins}m ${isBrk ? 'Pauze' : 'Focus'}`;
+                        setTimerPreset(mins, lbl, [15, 25, 50].includes(mins) ? String(mins) : 'custom');
+                        startTimer();
+                        appendJarvisActionChip(`⏱️ Timer gestart: ${lbl}`);
+                        return { ok: true, timer: lbl, running: true };
+                    }
+                    if (act === 'set_only') {
+                        const lbl = `${mins}m ${isBrk ? 'Pauze' : 'Focus'}`;
+                        setTimerPreset(mins, lbl, [15, 25, 50].includes(mins) ? String(mins) : 'custom');
+                        appendJarvisActionChip(`⏱️ Timer ingesteld: ${lbl}`);
+                        return { ok: true, timer: lbl, running: false };
+                    }
+                    if (act === 'start') {
+                        startTimer();
+                        appendJarvisActionChip('▶️ Timer gestart');
+                        return { ok: true, running: true };
+                    }
+                    if (act === 'pause') {
+                        pauseTimer();
+                        appendJarvisActionChip('⏸️ Timer gepauzeerd');
+                        return { ok: true, running: false };
+                    }
+                    if (act === 'reset') {
+                        resetTimer();
+                        appendJarvisActionChip('↺ Timer gereset');
+                        return { ok: true };
+                    }
+                    if (act === 'log_manual') {
+                        addStudyMinutes(mins);
+                        appendJarvisActionChip(`+${mins}m studie-uren gelogd`);
+                        return { ok: true, loggedMinutes: mins };
+                    }
+                    if (act === 'always_on_top') {
+                        await toggleAlwaysOnTopTimer();
+                        appendJarvisActionChip('📌 Voorgrond-klok geschakeld');
+                        return { ok: true };
+                    }
+                    return { ok: false, error: 'Onbekende timer actie' };
+                }
+
+                case 'manage_tasks': {
+                    const act = args.action;
+                    const txt = String(args.task_text || '').trim();
+                    if (act === 'add' && txt) {
+                        addTask(txt);
+                        appendJarvisActionChip(`✓ Taak toegevoegd: ${txt}`);
+                        return { ok: true, added: txt };
+                    }
+                    if (act === 'complete' && txt) {
+                        const found = state.tasks.find(t => !t.done && t.text.toLowerCase().includes(txt.toLowerCase()))
+                            || state.tasks.find(t => t.text.toLowerCase().includes(txt.toLowerCase()));
+                        if (found) {
+                            found.done = true;
+                            persistState();
+                            renderTasks();
+                            appendJarvisActionChip(`✓ Afgevinkt: ${found.text}`);
+                            return { ok: true, completed: found.text };
+                        }
+                        return { ok: false, error: `Geen taak gevonden met "${txt}"` };
+                    }
+                    if (act === 'delete' && txt) {
+                        const found = state.tasks.find(t => t.text.toLowerCase().includes(txt.toLowerCase()));
+                        if (found) {
+                            deleteTask(found.id);
+                            appendJarvisActionChip(`🗑️ Taak verwijderd: ${found.text}`);
+                            return { ok: true, deleted: found.text };
+                        }
+                        return { ok: false, error: `Geen taak gevonden met "${txt}"` };
+                    }
+                    if (act === 'clear_completed') {
+                        clearCompletedTasks();
+                        appendJarvisActionChip('🧹 Afgeronde taken gewist');
+                        return { ok: true };
+                    }
+                    return { ok: false, error: 'Ongeldige taak-actie' };
+                }
+
+                case 'manage_notes': {
+                    const content = String(args.content || '').trim();
+                    if (!content) return { ok: false, error: 'Lege inhoud' };
+                    if (args.action === 'append_scratchpad') {
+                        state.scratchpad = state.scratchpad ? `${state.scratchpad}\n${content}` : content;
+                        if (scratchpadEl) scratchpadEl.value = state.scratchpad;
+                        persistState();
+                        switchNoteTab('pad');
+                        appendJarvisActionChip('📝 Toegevoegd aan kladblok');
+                        return { ok: true };
+                    }
+                    if (args.action === 'replace_scratchpad') {
+                        state.scratchpad = content;
+                        if (scratchpadEl) scratchpadEl.value = state.scratchpad;
+                        persistState();
+                        switchNoteTab('pad');
+                        appendJarvisActionChip('📝 Kladblok bijgewerkt');
+                        return { ok: true };
+                    }
+                    addQuickNote(content);
+                    switchNoteTab('notes');
+                    appendJarvisActionChip(`📝 Notitie opgeslagen`);
+                    return { ok: true };
+                }
+
+                case 'control_music': {
+                    const act = args.action;
+                    if (act === 'play_playlist') {
+                        const q = String(args.playlist_query || 'focus').toLowerCase();
+                        const pl = state.playlists.find(p => p.name.toLowerCase().includes(q) || (p.icon && p.icon.toLowerCase().includes(q)))
+                            || state.playlists.find(p => p.isDefaultFocus)
+                            || state.playlists[0];
+                        if (pl) {
+                            launchAppleMusic(pl);
+                            appendJarvisActionChip(`🎵 Speelt: ${pl.name}`);
+                            return { ok: true, playing: pl.name };
+                        }
+                    }
+                    if (act === 'stop_music') {
+                        stopDirectPlayback();
+                        closeEmbedPlayer();
+                        appendJarvisActionChip('⏹️ Muziek gestopt');
+                        return { ok: true };
+                    }
+                    if (act === 'start_ambient') {
+                        const t = args.ambient_type === 'rain' ? 'rain' : 'brown';
+                        setAmbientType(t);
+                        if (!isAmbientPlaying) toggleAmbientAudio();
+                        appendJarvisActionChip(`🌊 Achtergrondgeluid: ${t === 'rain' ? 'Regen' : 'Bruine ruis'}`);
+                        return { ok: true, ambient: t };
+                    }
+                    if (act === 'stop_ambient') {
+                        if (isAmbientPlaying) toggleAmbientAudio();
+                        appendJarvisActionChip('⏹️ Achtergrondgeluid uit');
+                        return { ok: true };
+                    }
+                    return { ok: false };
+                }
+
+                case 'open_app_or_website': {
+                    const rawTarget = String(args.target || '').trim();
+                    const low = rawTarget.toLowerCase();
+                    const q = String(args.search_query || '').trim();
+
+                    // Check opgeslagen snelkoppelingen eerst
+                    const savedSc = state.shortcuts.find(s => s.name.toLowerCase() === low || low.includes(s.name.toLowerCase()));
+                    let url = '';
+                    let label = rawTarget;
+
+                    if (q && low.includes('youtube')) {
+                        url = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+                        label = `YouTube: ${q}`;
+                    } else if (q) {
+                        url = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+                        label = `Google: ${q}`;
+                    } else if (savedSc) {
+                        url = savedSc.url;
+                        label = savedSc.name;
+                    } else if (/^https?:\/\//i.test(rawTarget)) {
+                        url = rawTarget;
+                    } else {
+                        const known = {
+                            'youtube': 'https://www.youtube.com',
+                            'google': 'https://www.google.com',
+                            'gmail': 'https://mail.google.com',
+                            'mail': 'https://mail.google.com',
+                            'agenda': 'https://calendar.google.com',
+                            'calendar': 'https://calendar.google.com',
+                            'apple music': 'https://music.apple.com',
+                            'github': 'https://github.com',
+                            'chatgpt': 'https://chatgpt.com',
+                            'gemini': 'https://gemini.google.com',
+                            'notion': 'https://www.notion.so',
+                            'drive': 'https://drive.google.com',
+                            'docs': 'https://docs.google.com',
+                            'toledo': 'https://toledo.kuleuven.be',
+                            'canvas': 'https://canvas.instructure.com',
+                            'wikipedia': 'https://nl.wikipedia.org',
+                            'spotify': 'https://open.spotify.com'
+                        };
+                        for (const [k, v] of Object.entries(known)) {
+                            if (low.includes(k)) { url = v; label = k.charAt(0).toUpperCase() + k.slice(1); break; }
+                        }
+                        if (!url) {
+                            url = rawTarget.includes('.') ? `https://${rawTarget}` : `https://www.google.com/search?q=${encodeURIComponent(rawTarget)}`;
+                        }
+                    }
+
+                    if (args.save_as_shortcut && url.startsWith('http')) {
+                        state.shortcuts.push({ id: 'sc-' + Date.now(), name: label, url, badge: '' });
+                        persistState();
+                        renderShortcuts();
+                    }
+                    return safeOpenExternalUrl(url, label);
+                }
+
+                case 'open_local_file': {
+                    const q = String(args.filename_query || '').trim();
+                    if (!jarvisFs.dirHandle) {
+                        appendJarvisQuickLaunchButton('📁 Kies bestand of koppel PC-map', async () => {
+                            if ('showOpenFilePicker' in window) {
+                                try {
+                                    const [fh] = await window.showOpenFilePicker();
+                                    const f = await fh.getFile();
+                                    await showFilePreviewModal(f, f.name);
+                                } catch (e) {}
+                            } else {
+                                await linkLocalDirectory();
+                            }
+                        });
+                        return {
+                            ok: false,
+                            needs_folder_link: true,
+                            message: 'Er is nog geen PC-map gekoppeld. Ik heb een knop klaargezet waarmee de gebruiker direct het bestand of een map kan selecteren.'
+                        };
+                    }
+
+                    if (jarvisFs.needsPermission) {
+                        appendJarvisQuickLaunchButton(`🔓 Geef toegang tot "${jarvisFs.dirName}" & open "${q}"`, async () => {
+                            await linkLocalDirectory();
+                            const after = findMatchingFiles(q);
+                            if (after[0]) await openIndexedFileEntry(after[0]);
+                        });
+                        return {
+                            ok: false,
+                            needs_permission_click: true,
+                            message: `Map "${jarvisFs.dirName}" vereist na herstart één klik om leesrechten te bevestigen. Knop staat klaar.`
+                        };
+                    }
+
+                    const matches = findMatchingFiles(q);
+                    if (matches.length === 0) {
+                        return {
+                            ok: false,
+                            error: `Geen bestand gevonden dat lijkt op "${q}" in map "${jarvisFs.dirName}".`,
+                            sample_files: jarvisFs.files.slice(0, 12).map(f => f.path)
+                        };
+                    }
+
+                    const best = matches[0];
+                    const opened = await openIndexedFileEntry(best);
+                    if (opened) {
+                        appendJarvisActionChip(`📄 Bestand geopend: ${best.path}`);
+                    }
+                    return {
+                        ok: opened,
+                        opened_file: best.path,
+                        other_matches: matches.slice(1, 5).map(f => f.path)
+                    };
+                }
+
+                case 'list_local_files': {
+                    if (!jarvisFs.dirHandle) {
+                        return { ok: false, message: 'Nog geen PC-map gekoppeld.' };
+                    }
+                    const list = findMatchingFiles(args.search_query || '').slice(0, 20);
+                    return {
+                        ok: true,
+                        folder: jarvisFs.dirName,
+                        total_indexed: jarvisFs.files.length,
+                        matching_files: list.map(f => f.path)
+                    };
+                }
+
+                case 'change_settings': {
+                    if (args.theme_mode && ['light', 'dark', 'system'].includes(args.theme_mode)) {
+                        setThemeMode(args.theme_mode);
+                        appendJarvisActionChip(`🌓 Weergave: ${args.theme_mode}`);
+                    }
+                    if (args.accent_color && ACCENT_THEMES.some(t => t.id === args.accent_color)) {
+                        setAccentTheme(args.accent_color);
+                        appendJarvisActionChip(`🎨 Thema: ${args.accent_color}`);
+                    }
+                    return { ok: true };
+                }
+
+                default:
+                    return { ok: false, error: `Onbekende functie: ${name}` };
+            }
+        }
+
+        // --- 10E. Slimme Lokale Fallback (werkt óók zonder API-key) ---
+        async function runOfflineJarvisFallback(input) {
+            const low = input.toLowerCase().trim();
+
+            // 1. Bestand openen
+            const fileMatch = input.match(/(?:open|toon|laat zien)\s+(?:het\s+)?(?:bestand\s+|document\s+|pdf\s+)?(.+)/i);
+            if (fileMatch && (low.includes('bestand') || low.includes('.pdf') || low.includes('.txt') || low.includes('.doc') || low.includes('.png') || low.includes('.jpg') || low.includes('.html') || low.includes('.md'))) {
+                const q = fileMatch[1].replace(/^(het|de|een|mijn)\s+/i, '').trim();
+                const res = await executeJarvisTool('open_local_file', { filename_query: q });
+                if (res.ok) return `Direct uitgevoerd, meneer. Ik heb ${res.opened_file} voor u geopend.`;
+                return res.message || res.error || 'Koppel eerst eenmalig uw PC-map via de knop bovenaan.';
+            }
+
+            // 2. Timer commando's
+            const minsMatch = low.match(/(\d+)\s*(?:minuten|minuut|min|m)\b/);
+            if (low.includes('timer') || low.includes('focus') || low.includes('klok') || low.includes('pauzeer') || low.includes('reset')) {
+                if (low.includes('pauzeer') || low.includes('stop timer')) {
+                    await executeJarvisTool('control_timer', { action: 'pause' });
+                    return 'De focusklok is gepauzeerd.';
+                }
+                if (low.includes('reset')) {
+                    await executeJarvisTool('control_timer', { action: 'reset' });
+                    return 'De timer staat weer klaar op de beginstand.';
+                }
+                if (low.includes('voorgrond')) {
+                    await executeJarvisTool('control_timer', { action: 'always_on_top' });
+                    return 'Ik schakel de zwevende voorgrond-klok in.';
+                }
+                if (minsMatch) {
+                    const m = parseInt(minsMatch[1], 10);
+                    await executeJarvisTool('control_timer', { action: 'set_and_start', minutes: m, is_break: low.includes('pauze') });
+                    return `Uitstekend. De timer loopt nu voor ${m} minuten.`;
+                }
+                if (low.includes('start')) {
+                    await executeJarvisTool('control_timer', { action: 'start' });
+                    return 'Focus-sessie gestart. Succes.';
+                }
+            }
+
+            // 3. Website / app openen
+            if (low.startsWith('open ')) {
+                const target = input.slice(5).trim();
+                await executeJarvisTool('open_app_or_website', { target });
+                return `Ik open ${target} voor u.`;
+            }
+
+            // 4. Taak of notitie toevoegen
+            const taskMatch = input.match(/(?:voeg\s+taak\s+toe|nieuwe\s+taak|zet\s+op\s+(?:mijn\s+)?(?:takenlijst|prioriteiten)|voeg\s+toe\s+aan\s+(?:taken|prioriteiten))[:\s]+(.+)/i);
+            if (taskMatch) {
+                await executeJarvisTool('manage_tasks', { action: 'add', task_text: taskMatch[1] });
+                return `Ik heb "${taskMatch[1].trim()}" toegevoegd aan uw prioriteiten.`;
+            }
+            const noteMatch = input.match(/(?:noteer|maak\s+(?:een\s+)?notitie|schrijf\s+op)[:\s]+(.+)/i);
+            if (noteMatch) {
+                await executeJarvisTool('manage_notes', { action: 'add_note', content: noteMatch[1] });
+                return 'Genoteerd met tijdstempel, meneer.';
+            }
+
+            // 5. Muziek / regen / ruis
+            if (low.includes('regen')) {
+                const stop = low.includes('stop') || low.includes('uit');
+                await executeJarvisTool('control_music', { action: stop ? 'stop_ambient' : 'start_ambient', ambient_type: 'rain' });
+                return stop ? 'Regengeluid uitgeschakeld.' : 'Regengeluid staat aan.';
+            }
+            if (low.includes('ruis')) {
+                const stop = low.includes('stop') || low.includes('uit');
+                await executeJarvisTool('control_music', { action: stop ? 'stop_ambient' : 'start_ambient', ambient_type: 'brown' });
+                return stop ? 'Bruine ruis uitgeschakeld.' : 'Bruine ruis geactiveerd.';
+            }
+
+            // 6. Thema / modus
+            const colorMap = { blauw: 'blue', indigo: 'indigo', paars: 'violet', violet: 'violet', rood: 'rose', roze: 'rose', koraal: 'rose', oranje: 'amber', goud: 'amber', amber: 'amber', groen: 'emerald', smaragd: 'emerald', grijs: 'graphite', grafiet: 'graphite' };
+            for (const [nlName, id] of Object.entries(colorMap)) {
+                if (low.includes(nlName) && (low.includes('thema') || low.includes('kleur') || low.includes('zet'))) {
+                    await executeJarvisTool('change_settings', { accent_color: id });
+                    return `Themakleur gewijzigd naar ${nlName}.`;
+                }
+            }
+            if (low.includes('lichte modus') || low.includes('licht thema')) {
+                await executeJarvisTool('change_settings', { theme_mode: 'light' });
+                return 'Lichte weergave ingeschakeld.';
+            }
+            if (low.includes('donkere modus') || low.includes('donker thema')) {
+                await executeJarvisTool('change_settings', { theme_mode: 'dark' });
+                return 'Donkere weergave ingeschakeld.';
+            }
+
+            return 'Plak hierboven eenmalig uw gratis Gemini API-key zodat ik elke vraag kan beantwoorden en complexe opdrachten kan combineren. Basiscommando\'s zoals "Start timer 45 minuten", "Open YouTube" of "Open bestand ..." werken nu al direct!';
+        }
+
+        // --- 10F. Gemini API Aanroep met Function Calling Loop ---
+        function buildJarvisSystemPrompt() {
+            const now = new Date();
+            const todayKey = getTodayKey();
+            const todayMins = state.studyLog[todayKey] || 0;
+            const openTasks = state.tasks.filter(t => !t.done).map(t => t.text);
+            const doneTasks = state.tasks.filter(t => t.done).map(t => t.text);
+            const sampleFiles = jarvisFs.files.slice(0, 60).map(f => f.path);
+
+            return [
+                'Je bent J.A.R.V.I.S. (Just A Rather Very Intelligent System), de slimme persoonlijke AI-assistent van Niel in zijn Jarvis-lite Commandocentrum, geïnspireerd op J.A.R.V.I.S. uit Iron Man.',
+                'Spreek altijd natuurlijk, stijlvol, kalm en beknopt Nederlands (1 tot maximaal 3 korte zinnen, omdat je antwoord ook hardop wordt uitgesproken via spraaksynthese). Gebruik geen markdown-opsommingen tenzij de gebruiker expliciet om een lijst vraagt.',
+                'BELANGRIJK: Als de gebruiker vraagt om iets te DOEN (een bestand openen, website/app openen, timer starten/instellen/pauzeren, muziek of regen starten, taak toevoegen/afvinken, notitie maken, thema of donker/licht wijzigen), roep dan ALTIJD direct de juiste functie-tool(s) aan in plaats van alleen tekst terug te sturen!',
+                `Huidige tijd: ${now.toLocaleString('nl-BE')}.`,
+                `Focus Klok status: ${timerState.isRunning ? 'Actief' : 'Gepauzeerd/Stand-by'} (${Math.floor(timerState.remainingSeconds / 60)}m ${timerState.remainingSeconds % 60}s resterend van ${timerState.label}). Vandaag gewerkt: ${todayMins} minuten.`,
+                `Openstaande taken (${openTasks.length}): ${openTasks.join(' | ') || 'Geen'}. Afgerond (${doneTasks.length}): ${doneTasks.join(' | ') || 'Geen'}.`,
+                `Beschikbare playlists: ${state.playlists.map(p => p.name).join(', ')}.`,
+                `Snelkoppelingen: ${state.shortcuts.map(s => s.name).join(', ')}.`,
+                jarvisFs.dirHandle
+                    ? `Gekoppelde PC-map: "${jarvisFs.dirName}" (${jarvisFs.files.length} bestanden). Voorbeelden van beschikbare bestanden: ${sampleFiles.join(', ')}`
+                    : 'Er is momenteel nog geen lokale PC-map gekoppeld (roep nog steeds open_local_file aan als de gebruiker een lokaal bestand wil openen; de tool toont dan direct de bestandskiezer).'
+            ].join('\n');
+        }
+
+        async function callGeminiEndpoint(apiKey, payload) {
+            const modelsToTry = [preferredGeminiModel, ...GEMINI_MODELS.filter(m => m !== preferredGeminiModel)];
+            let lastErr = null;
+
+            for (const model of modelsToTry) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    preferredGeminiModel = model;
+                    return await res.json();
+                }
+
+                const errBody = await res.json().catch(() => ({}));
+                const msg = (errBody.error && errBody.error.message) || `HTTP ${res.status}`;
+                lastErr = new Error(msg);
+
+                // Alleen ander model proberen bij 404 / model-not-found; bij ongeldige API key meteen stoppen
+                if (res.status === 400 && /api key/i.test(msg)) break;
+                if (res.status === 401 || res.status === 403) break;
+            }
+            throw lastErr || new Error('Gemini aanroep mislukt');
+        }
+
+        async function sendToJarvis(userText) {
+            const clean = String(userText || '').trim();
+            if (!clean) return;
+
+            toggleJarvisHud(true);
+            appendJarvisMessage('user', clean);
+
+            const apiKey = getGeminiApiKey();
+            if (!apiKey) {
+                setJarvisOrbState('thinking');
+                const reply = await runOfflineJarvisFallback(clean);
+                appendJarvisMessage('assistant', reply);
+                setJarvisOrbState('idle');
+                speakJarvis(reply);
+                return;
+            }
+
+            setJarvisOrbState('thinking');
+            jarvisHistory.push({ role: 'user', parts: [{ text: clean }] });
+            while (jarvisHistory.length > 20) {
+                jarvisHistory.shift();
+                while (jarvisHistory.length > 0 && (jarvisHistory[0].role !== 'user' || !jarvisHistory[0].parts.some(p => typeof p.text === 'string'))) {
+                    jarvisHistory.shift();
+                }
+            }
+
+            try {
+                let loopCount = 0;
+                let finalReply = '';
+
+                while (loopCount < 3) {
+                    loopCount++;
+                    const payload = {
+                        systemInstruction: { parts: [{ text: buildJarvisSystemPrompt() }] },
+                        contents: jarvisHistory,
+                        tools: [{ functionDeclarations: JARVIS_TOOL_DECLARATIONS }],
+                        generationConfig: { temperature: 0.35 }
+                    };
+
+                    const data = await callGeminiEndpoint(apiKey, payload);
+                    const candidate = data.candidates && data.candidates[0];
+                    const content = candidate && candidate.content;
+                    const parts = (content && content.parts) || [];
+
+                    if (parts.length > 0) {
+                        jarvisHistory.push({ role: 'model', parts });
+                    }
+
+                    const fnCalls = parts.filter(p => p.functionCall);
+                    if (fnCalls.length === 0) {
+                        finalReply = parts.map(p => p.text || '').join('').trim() || 'Uitgevoerd, meneer.';
+                        break;
+                    }
+
+                    const responseParts = [];
+                    for (const part of fnCalls) {
+                        const { name, args } = part.functionCall;
+                        const result = await executeJarvisTool(name, args || {});
+                        responseParts.push({
+                            functionResponse: {
+                                name,
+                                response: { result }
+                            }
+                        });
+                    }
+                    jarvisHistory.push({ role: 'user', parts: responseParts });
+                }
+
+                if (!finalReply) finalReply = 'Direct voor u geregeld, meneer.';
+                appendJarvisMessage('assistant', finalReply);
+                setJarvisOrbState('idle');
+                speakJarvis(finalReply);
+            } catch (err) {
+                console.error('Jarvis Gemini fout:', err);
+                const fallbackReply = await runOfflineJarvisFallback(clean);
+                const msg = /api key/i.test(err.message)
+                    ? 'Uw Gemini API-key lijkt ongeldig. Controleer hem even bij Instellingen.'
+                    : `Gemini verbinding tijdelijk niet bereikbaar (${err.message}). ${fallbackReply}`;
+                appendJarvisMessage('assistant', msg);
+                setJarvisOrbState('idle');
+            }
+        }
+
+        function handleJarvisFormSubmit(e) {
+            e.preventDefault();
+            const inp = document.getElementById('jarvis-chat-input');
+            const val = (inp.value || '').trim();
+            if (!val) return;
+            inp.value = '';
+            sendToJarvis(val);
+        }
+
         window.onload = function () {
             buildClockTicks();
             applyThemeMode(state.settings.theme);
@@ -2511,6 +4054,18 @@
             document.getElementById('auto-music-toggle').checked = !!state.settings.autoMusicOnFocus;
             document.getElementById('posture-toggle').checked = state.settings.postureReminder !== false;
             if (scratchpadEl) scratchpadEl.value = state.scratchpad;
+
+            // J.A.R.V.I.S. initialisatie
+            toggleJarvisTts(state.settings.jarvisTts);
+            updateJarvisAuthUI();
+            restoreSavedDirectory();
+            appendJarvisMessage(
+                'assistant',
+                'Goedendag, meneer. J.A.R.V.I.S. staat stand-by. Klik op de microfoon of typ een opdracht — ik kan uw focusklok bedienen, taken beheren, websites openen en bestanden uit uw gekoppelde PC-map direct voor u openen.'
+            );
+            if (state.settings.jarvisWakeWord) {
+                toggleWakeWordMode(true);
+            }
 
             highlightActivePreset('25');
             updateProtocolButton();
