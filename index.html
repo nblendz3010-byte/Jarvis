@@ -376,7 +376,7 @@
                 align-items: center !important;
                 padding: 0.5rem !important;
             }
-            #mini-mode-badge {
+            #mini-mode-badge-row {
                 display: inline-flex !important;
             }
             .timer-ring-wrapper {
@@ -665,20 +665,43 @@
                 <section id="timer-card" class="glass-card h-full min-h-0 flex flex-col justify-between rounded-2xl bg-white/95 dark:bg-surface-900 border border-zinc-200/80 dark:border-zinc-800/80 p-4 sm:p-5 shadow-sm overflow-hidden">
                     
                     <!-- Kaart Header (verborgen in mini-modus) -->
-                    <div id="timer-card-header" class="shrink-0 flex items-center justify-between">
+                    <div id="timer-card-header" class="shrink-0 flex items-center justify-between gap-2">
                         <div>
                             <h2 class="text-sm sm:text-base font-semibold text-zinc-900 dark:text-white leading-tight tracking-tight">Focus & Studie-uren</h2>
                             <p id="timer-status-label" class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Klaar voor een nieuwe sessie</p>
                         </div>
-                        <span id="session-badge" class="px-2.5 py-1 rounded-full text-[11px] font-medium accent-soft border">
-                            25m Focus
-                        </span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button
+                                id="pip-toggle-btn"
+                                type="button"
+                                onclick="toggleAlwaysOnTopTimer()"
+                                title="Open zwevende timer (altijd op de voorgrond boven alle apps)"
+                                class="accent-ring-focus inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-surface-850 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 transition"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                                <span id="pip-btn-label">Op voorgrond</span>
+                            </button>
+                            <span id="session-badge" class="px-2.5 py-1 rounded-full text-[11px] font-medium accent-soft border">
+                                25m Focus
+                            </span>
+                        </div>
                     </div>
 
                     <!-- Mini-modus sessiebadge (alleen zichtbaar als venster klein is) -->
-                    <span id="mini-mode-badge" class="hidden mb-2 px-2.5 py-0.5 rounded-full text-[11px] font-medium accent-soft border">
-                        25m Focus
-                    </span>
+                    <div id="mini-mode-badge-row" class="hidden mb-2 items-center gap-1.5">
+                        <span id="mini-mode-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium accent-soft border">
+                            25m Focus
+                        </span>
+                        <button
+                            id="pip-mini-btn"
+                            type="button"
+                            onclick="toggleAlwaysOnTopTimer()"
+                            title="Zwevende timer (altijd op voorgrond)"
+                            class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-surface-850 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 transition"
+                        >
+                            📌
+                        </button>
+                    </div>
 
                     <!-- CENTRALE RONDE AFTELKLOK -->
                     <div class="flex-1 min-h-0 flex flex-col items-center justify-center py-2">
@@ -1070,6 +1093,7 @@
                     ? 'theme-mode-btn flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm transition'
                     : 'theme-mode-btn flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition';
             });
+            syncPipTheme();
         }
 
         function setThemeMode(mode) {
@@ -1084,6 +1108,7 @@
             const labelEl = document.getElementById('accent-active-label');
             if (labelEl) labelEl.textContent = theme.label;
             renderAccentSwatches();
+            syncPipTheme();
         }
 
         function setAccentTheme(accentId) {
@@ -1851,6 +1876,236 @@
                     const totalMins = Math.round(timerState.totalSeconds / 60);
                     subEl.textContent = `${totalMins} min ${timerState.isBreak ? 'pauze' : 'focus'}`;
                 }
+            }
+            syncPipWindow();
+        }
+
+        // =========================================================================
+        // 6B. ALTIJD OP DE VOORGROND (DOCUMENT PICTURE-IN-PICTURE ZWEVENDE KLOK)
+        // =========================================================================
+        let pipWindow = null;
+
+        function updatePipButtonState(isOpen) {
+            const btn = document.getElementById('pip-toggle-btn');
+            const label = document.getElementById('pip-btn-label');
+            if (!btn || !label) return;
+            if (isOpen) {
+                btn.className = 'accent-ring-focus inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold accent-soft border transition';
+                label.textContent = 'Op voorgrond ✓';
+            } else {
+                btn.className = 'accent-ring-focus inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 dark:bg-surface-850 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 transition';
+                label.textContent = 'Op voorgrond';
+            }
+        }
+
+        function syncPipTheme() {
+            if (!pipWindow || pipWindow.closed) return;
+            const rootStyle = getComputedStyle(document.documentElement);
+            const pipRoot = pipWindow.document.documentElement;
+            const isDark = document.documentElement.classList.contains('dark');
+            pipRoot.classList.toggle('dark', isDark);
+
+            ['--accent', '--accent-hover', '--accent-text', '--accent-soft', '--accent-border', '--accent-glow', '--accent-on'].forEach(v => {
+                pipRoot.style.setProperty(v, rootStyle.getPropertyValue(v));
+            });
+        }
+
+        function syncPipWindow() {
+            if (!pipWindow || pipWindow.closed) return;
+            const doc = pipWindow.document;
+            const mins = Math.floor(timerState.remainingSeconds / 60);
+            const secs = timerState.remainingSeconds % 60;
+            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            const disp = doc.getElementById('pip-display');
+            const badge = doc.getElementById('pip-badge');
+            const sub = doc.getElementById('pip-sub');
+            const ring = doc.getElementById('pip-ring');
+            const startBtn = doc.getElementById('pip-start-btn');
+
+            if (disp) disp.textContent = formatted;
+            if (badge) badge.textContent = timerState.label;
+            if (sub) {
+                if (timerState.isRunning) {
+                    const end = new Date(Date.now() + timerState.remainingSeconds * 1000);
+                    sub.textContent = `Klaar om ${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
+                } else {
+                    sub.textContent = `${Math.round(timerState.totalSeconds / 60)} min ${timerState.isBreak ? 'pauze' : 'focus'}`;
+                }
+            }
+            if (ring) {
+                const ratio = timerState.totalSeconds > 0 ? (timerState.remainingSeconds / timerState.totalSeconds) : 0;
+                const circ = 2 * Math.PI * 102;
+                ring.style.strokeDasharray = `${circ}`;
+                ring.style.strokeDashoffset = `${circ * (1 - ratio)}`;
+            }
+            if (startBtn) {
+                startBtn.textContent = timerState.isRunning ? 'Pauzeer' : (timerState.remainingSeconds < timerState.totalSeconds ? 'Hervat' : 'Start');
+            }
+        }
+
+        async function toggleAlwaysOnTopTimer() {
+            if (pipWindow && !pipWindow.closed) {
+                pipWindow.close();
+                pipWindow = null;
+                updatePipButtonState(false);
+                return;
+            }
+
+            if (!('documentPictureInPicture' in window)) {
+                showToast('Gebruik Chrome of Edge voor de zwevende voorgrond-klok (of Win+Ctrl+T via PowerToys).');
+                return;
+            }
+
+            try {
+                pipWindow = await window.documentPictureInPicture.requestWindow({
+                    width: 290,
+                    height: 340
+                });
+
+                const doc = pipWindow.document;
+                doc.title = 'Jarvis-lite — Focus Klok';
+                doc.head.innerHTML = `
+                    <style>
+                        :root {
+                            --accent: #0A84FF;
+                            --accent-hover: #409CFF;
+                            --accent-text: #5AC8FA;
+                            --accent-soft: rgba(10, 132, 255, 0.14);
+                            --accent-border: rgba(10, 132, 255, 0.34);
+                            --accent-glow: rgba(10, 132, 255, 0.30);
+                            --accent-on: #ffffff;
+                            --bg: #f5f5f7;
+                            --fg: #18181b;
+                            --muted: #71717a;
+                            --track: rgba(24, 24, 27, 0.10);
+                            --btn-sec-bg: rgba(24, 24, 27, 0.08);
+                            --btn-sec-fg: #27272a;
+                        }
+                        html.dark {
+                            --bg: #09090b;
+                            --fg: #fafafa;
+                            --muted: #a1a1aa;
+                            --track: rgba(255, 255, 255, 0.10);
+                            --btn-sec-bg: #27272a;
+                            --btn-sec-fg: #e4e4e7;
+                        }
+                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                        body {
+                            height: 100vh;
+                            display: flex;
+                            flex-direction: column;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 12px;
+                            padding: 14px;
+                            background: var(--bg);
+                            color: var(--fg);
+                            font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+                            overflow: hidden;
+                            user-select: none;
+                        }
+                        .badge {
+                            padding: 3px 10px;
+                            border-radius: 9999px;
+                            font-size: 11px;
+                            font-weight: 600;
+                            background: var(--accent-soft);
+                            color: var(--accent-text);
+                            border: 1px solid var(--accent-border);
+                        }
+                        .ring-wrap {
+                            position: relative;
+                            width: min(68vmin, 200px);
+                            height: min(68vmin, 200px);
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                        }
+                        svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+                        .track { stroke: var(--track); }
+                        .prog {
+                            stroke: var(--accent);
+                            transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+                            filter: drop-shadow(0 0 8px var(--accent-glow));
+                        }
+                        .center {
+                            position: absolute;
+                            inset: 0;
+                            display: flex;
+                            flex-direction: column;
+                            align-items: center;
+                            justify-content: center;
+                            text-align: center;
+                        }
+                        .time {
+                            font-family: 'JetBrains Mono', ui-monospace, monospace;
+                            font-variant-numeric: tabular-nums;
+                            font-size: clamp(2rem, 13vmin, 2.75rem);
+                            font-weight: 600;
+                            letter-spacing: -0.03em;
+                            line-height: 1;
+                        }
+                        .sub {
+                            margin-top: 6px;
+                            font-size: 11px;
+                            color: var(--muted);
+                            font-variant-numeric: tabular-nums;
+                        }
+                        .controls {
+                            display: flex;
+                            align-items: center;
+                            gap: 8px;
+                        }
+                        button {
+                            border: none;
+                            cursor: pointer;
+                            border-radius: 12px;
+                            font-family: inherit;
+                            font-size: 12px;
+                            font-weight: 600;
+                            padding: 8px 16px;
+                            transition: opacity 0.15s, transform 0.1s;
+                        }
+                        button:active { transform: scale(0.97); }
+                        .btn-primary { background: var(--accent); color: var(--accent-on); min-width: 92px; }
+                        .btn-primary:hover { background: var(--accent-hover); }
+                        .btn-sec { background: var(--btn-sec-bg); color: var(--btn-sec-fg); font-weight: 500; }
+                    </style>
+                `;
+
+                doc.body.innerHTML = `
+                    <span id="pip-badge" class="badge">25m Focus</span>
+                    <div class="ring-wrap">
+                        <svg viewBox="0 0 240 240">
+                            <circle cx="120" cy="120" r="102" fill="none" stroke-width="10" class="track"/>
+                            <circle id="pip-ring" cx="120" cy="120" r="102" fill="none" stroke-width="10" stroke-linecap="round" class="prog"/>
+                        </svg>
+                        <div class="center">
+                            <div id="pip-display" class="time">25:00</div>
+                            <div id="pip-sub" class="sub">25 min focus</div>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <button id="pip-start-btn" class="btn-primary" type="button">Start</button>
+                        <button id="pip-reset-btn" class="btn-sec" type="button">Reset</button>
+                    </div>
+                `;
+
+                doc.getElementById('pip-start-btn').addEventListener('click', () => toggleTimer());
+                doc.getElementById('pip-reset-btn').addEventListener('click', () => resetTimer());
+
+                pipWindow.addEventListener('pagehide', () => {
+                    pipWindow = null;
+                    updatePipButtonState(false);
+                });
+
+                syncPipTheme();
+                syncPipWindow();
+                updatePipButtonState(true);
+            } catch (err) {
+                console.warn('Picture-in-Picture kon niet openen:', err);
+                showToast('Kon zwevende klok niet openen. Probeer opnieuw met een klik.');
             }
         }
 
